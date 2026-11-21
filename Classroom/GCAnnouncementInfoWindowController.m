@@ -38,13 +38,13 @@
 - (void)windowDidLoad {
     [super windowDidLoad];
     [self resizeWindowToFitText];
-    [GCImageCache loadImageFromURL:[NSURL URLWithString:self.announcement.author.photoUrl] completion:^(NSImage* img, NSError* err){
-        if (err || !img) {
-            self.pfp.image = [NSImage imageNamed:NSImageNameCaution];
-        } else {
-            self.pfp.image = img;
-        }
-    }];
+//    [GCImageCache loadImageFromURL:[NSURL URLWithString:self.announcement.author.photoUrl] completion:^(NSImage* img, NSError* err){
+//        if (err || !img) {
+//            self.pfp.image = [NSImage imageNamed:NSImageNameCaution];
+//        } else {
+//            self.pfp.image = img;
+//        }
+//    }];
 }
 
 // what is ts

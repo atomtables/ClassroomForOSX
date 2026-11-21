@@ -116,15 +116,13 @@ id GCValueAtPath(id data, NSArray *path) {
 // ---- GCHelpers.h: shared by every normaliser (needs GCValueAtPath from the Mapping tab) ----
 // Returns v only if it is of class cls. nil and NSNull pass through as nil without a warning.
 // Anything else logs the calling function and line, then returns nil.
-static id GCExpect(id v, Class cls, const char *fn, int line) {
+id GCExpect(id v, Class cls, const char *fn, int line) {
     if (v == nil || v == [NSNull null]) return nil;
     if ([v isKindOfClass:cls]) return v;
     NSLog(@"GC type warning: %s line %d expected %@ but got %@ (%@)", fn, line, NSStringFromClass(cls), NSStringFromClass([v class]), v);
     return nil;
 }
-#define GCStr(v) ((NSString *)GCExpect((v), [NSString class], __PRETTY_FUNCTION__, __LINE__))
-#define GCNum(v) ((NSNumber *)GCExpect((v), [NSNumber class], __PRETTY_FUNCTION__, __LINE__))
-#define GCArr(v) ((NSArray *)GCExpect((v), [NSArray class], __PRETTY_FUNCTION__, __LINE__))
+
 
 // Value of `key` from the paths dictionary. `from` is the object at the path of `under` + @"*"
 // (pass the root data with under = nil).
@@ -170,8 +168,8 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
 
 @implementation GCDataManager {
     NSTimer* classUpdateTimer;
-    NSArray* _courses;
     dispatch_queue_t networkQueue;
+    NSMutableArray* _courses;
     
     NSMutableSet* announcementsInFlight;
     int32_t userProfilesBeingLoaded;
@@ -207,7 +205,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     [[NSRunLoop mainRunLoop] addTimer:classUpdateTimer forMode:NSDefaultRunLoopMode];
     
     [[GCLoginManager main] addObserver:self
-                            forKeyPath:@"isAuthenticated"
+                            forKeyPath:@"isLoggedIn"
                                options:NSKeyValueObservingOptionNew
                                context:nil];
     
@@ -241,7 +239,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                         change:(NSDictionary *)change
                        context:(void *)context {
     if ([object isKindOfClass:[GCLoginManager class]]) {
-        if ([keyPath isEqualToString:@"isAuthenticated"]) {
+        if ([keyPath isEqualToString:@"isLoggedIn"]) {
             if ([change[NSKeyValueChangeNewKey] boolValue] == true) {
                 [self updateCourses];
             } else {
@@ -251,6 +249,13 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     } else {
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
     }
+}
+
+- (void)invalidateAllData {
+    NSLog(@"WARNING: called invalidate all data, this will NOT refetch courses until the user logs back in.");
+    
+    self.courses = nil;
+    [self.announcements removeAllObjects];
 }
 
 - (void)dealloc {
@@ -391,7 +396,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                 NSError* saveError = nil;
                 if ([context hasChanges] && ![context save:&saveError]) NSLog(@"saving profiles failed: %@", saveError);
                 [self pushImportToDisk];
-
+                
                 if (OSAtomicAdd32((int)-toLoad.count, &userProfilesBeingLoaded) == 0) {
                     NSLog(@"userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
                     for (void(^func)(void) in userProfilesLoadedCompletion) {
@@ -436,7 +441,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
 - (void)updateCourses {
     [self coursesWereUpdated];
     
-    if (![[GCLoginManager main] accessCode].length) return;
+    if (![[GCLoginManager main] isLoggedIn]) return;
     [[GCDataFetcher main] listCourses:^(NSArray* courses, NSError* err) {
         if (err) {
             NSLog(@"course refresh failed for %@:", err);
@@ -490,9 +495,6 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                 course.banner            = GCStr(GCField(item, paths, @"customBannerUrl", @"courses"))
                 ?: GCStr(GCField(item, paths, @"bannerUrl", @"courses"));
                 
-                NSString *teacherId = GCStr(GCField(item, paths, @"id_3", @"courses"));
-                [course addTeacherObject:[self getUserProfileWithId:teacherId context:context]];
-                
                 // we will set this at the last point we might need to load data.
                 if (i == items.count - 1) {
                     GCDataManager* __weak weakSelf = self;
@@ -501,6 +503,15 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                         weakSelf.courses = arr;
                     }];
                 }
+                
+                NSMutableOrderedSet* teachersToLoad = [[NSMutableOrderedSet alloc] init];
+                [teachersToLoad addObject:GCStr(GCField(item, paths, @"id_3", @"courses"))];
+                for (id student in GCArr(GCField(item, paths, @"teachers", @"courses"))) {
+                    NSString* sid = GCStr(GCField(student, paths, @"id_5", @"teachers"));
+                    if (sid) [teachersToLoad addObject:sid];
+                }
+                if (teachersToLoad.count)
+                    [[course mutableOrderedSetValueForKey: @"teacher"] addObjectsFromArray:[self getUserProfilesWithIds:[teachersToLoad array] context:context]];
                 
                 NSMutableArray* studentsToLoad = [[NSMutableArray alloc] init];
                 for (id student in GCArr(GCField(item, paths, @"students", @"courses"))) {

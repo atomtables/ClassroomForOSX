@@ -38,7 +38,7 @@
         <relationship name="announcements" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="GCAnnouncement" inverseName="course" inverseEntity="GCAnnouncement" syncable="YES"/>
         <relationship name="materials" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GCMaterial" inverseName="course" inverseEntity="GCMaterial" syncable="YES"/>
         <relationship name="students" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GCUserProfile" syncable="YES"/>
-        <relationship name="teacher" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GCUserProfile" inverseName="teachingCourses" inverseEntity="GCUserProfile" syncable="YES"/>
+        <relationship name="teacher" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="GCUserProfile" inverseName="teachingCourses" inverseEntity="GCUserProfile" syncable="YES"/>
     </entity>
     <entity name="GCMaterial" representedClassName="GCMaterial" parentEntity="GCPost" syncable="YES">
         <relationship name="author" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GCUserProfile" syncable="YES"/>
@@ -71,9 +71,9 @@
     </entity>
     <elements>
         <element name="GCAnnouncement" positionX="-4077" positionY="-189" width="128" height="73"/>
-        <element name="GCCourse" positionX="-4176" positionY="-349" width="128" height="553"/>
+        <element name="GCCourse" positionX="-4176" positionY="-349" width="128" height="555"/>
+        <element name="GCMaterial" positionX="-4086" positionY="-198" width="128" height="73"/>
         <element name="GCPost" positionX="-4086" positionY="-198" width="128" height="268"/>
         <element name="GCUserProfile" positionX="-3989" positionY="-307" width="128" height="133"/>
-        <element name="GCMaterial" positionX="-4086" positionY="-198" width="128" height="73"/>
     </elements>
 </model>

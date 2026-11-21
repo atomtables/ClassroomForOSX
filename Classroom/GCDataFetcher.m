@@ -8,8 +8,96 @@
 
 #import "GCDataFetcher.h"
 #import "GCLoginManager.h"
+#import "GCDataManager.h"
 #import "GCAppDelegate.h"
 #import "GCMainWindow.h"
+
+#if !OS_OBJECT_USE_OBJC
+#define GC_DISPATCH_RELEASE(obj) if (obj) { dispatch_release(obj); }
+#else
+#define GC_DISPATCH_RELEASE(obj)
+#endif
+
+@interface GCCancellableConnection : NSObject <NSURLConnectionDataDelegate>
+@property (nonatomic, strong) NSURLConnection *connection;
+@property (nonatomic, strong) NSMutableData *receivedData;
+@property (nonatomic, strong) NSURLResponse *response;
+@property (nonatomic, copy) void (^completionHandler)(NSURLResponse *res, NSData *data, NSError *err);
+@property (nonatomic, copy) void (^onCleanup)(GCCancellableConnection *conn);
+
+- (instancetype)initWithRequest:(NSURLRequest *)request
+                          queue:(NSOperationQueue *)queue
+                     completion:(void (^)(NSURLResponse *res, NSData *data, NSError *err))completion;
+- (void)start;
+- (void)cancelImmediately;
+@end
+
+@implementation GCCancellableConnection
+
+- (instancetype)initWithRequest:(NSURLRequest *)request
+                          queue:(NSOperationQueue *)queue
+                     completion:(void (^)(NSURLResponse *res, NSData *data, NSError *err))completion {
+    self = [super init];
+    if (self) {
+        _receivedData = [[NSMutableData alloc] init];
+        _completionHandler = [completion copy];
+        _connection = [[NSURLConnection alloc] initWithRequest:request delegate:self startImmediately:NO];
+        [_connection setDelegateQueue:queue];
+    }
+    return self;
+}
+
+- (void)start {
+    [self.connection start];
+}
+
+- (void)finishWithResponse:(NSURLResponse *)res data:(NSData *)data error:(NSError *)err {
+    void (^handler)(NSURLResponse *, NSData *, NSError *) = nil;
+    void (^cleanup)(GCCancellableConnection *) = nil;
+    
+    @synchronized (self) {
+        handler = self.completionHandler;
+        cleanup = self.onCleanup;
+        self.completionHandler = nil;
+        self.onCleanup = nil;
+    }
+    
+    if (cleanup) {
+        cleanup(self);
+    }
+    if (handler) {
+        handler(res, data, err);
+    }
+}
+
+- (void)cancelImmediately {
+    [self.connection cancel];
+    NSError *cancelError = [NSError errorWithDomain:NSURLErrorDomain
+                                               code:NSURLErrorCancelled
+                                           userInfo:nil];
+    [self finishWithResponse:nil data:nil error:cancelError];
+}
+
+#pragma mark - NSURLConnectionDataDelegate
+
+- (void)connection:(NSURLConnection *)connection didReceiveResponse:(NSURLResponse *)response {
+    self.response = response;
+    [self.receivedData setLength:0];
+}
+
+- (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
+    [self.receivedData appendData:data];
+}
+
+- (void)connectionDidFinishLoading:(NSURLConnection *)connection {
+    [self finishWithResponse:self.response data:[self.receivedData copy] error:nil];
+}
+
+- (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
+    [self finishWithResponse:self.response data:nil error:error];
+}
+
+@end
 
 #define null [NSNull null]
 
@@ -23,6 +111,9 @@
 @property (nonatomic, strong) NSString* fsid;
 @property (nonatomic, strong) NSString* attoken;
 @property (nonatomic, strong) NSString* batchEndpoint;
+
+@property (nonatomic, strong) NSMutableSet *activeConnections;
+@property (nonatomic, assign) NSUInteger loadGeneration;
 
 @end
 
@@ -49,7 +140,7 @@
     self.networkQueue = dispatch_queue_create("dev.atomtables.Classroom.networkQueue", DISPATCH_QUEUE_CONCURRENT);
     self.opQueue = [[NSOperationQueue alloc] init];
     semaphore = dispatch_semaphore_create(0);
-    
+    self.activeConnections = [[NSMutableSet alloc] init];
     reqid = (rand() % 10000);
     
     return self;
@@ -71,23 +162,100 @@
     [req setValue:@"no-cache" forHTTPHeaderField:@"Pragma"];
     [req setValue:@"no-cache" forHTTPHeaderField:@"Cache-Control"];
     [req setValue:@"https://classroom.google.com" forHTTPHeaderField:@"Origin"];
-    [req setValue:cookies() forHTTPHeaderField:@"Cookie"];
+    [req setValue:[[GCLoginManager main] cookies] forHTTPHeaderField:@"Cookie"];
     
     reqid += 100000;
     
     return req;
 }
 
+- (BOOL)startCancellableRequest:(NSURLRequest *)req
+                     generation:(NSUInteger)generation
+                     completion:(void (^)(NSURLResponse *res, NSData *data, NSError *err))completion {
+    GCCancellableConnection *conn = nil;
+    
+    @synchronized (self.activeConnections) {
+        if (generation != self.loadGeneration) {
+            if (completion) {
+                NSError *cancelErr = [NSError errorWithDomain:NSURLErrorDomain
+                                                         code:NSURLErrorCancelled
+                                                     userInfo:nil];
+                completion(nil, nil, cancelErr);
+            }
+            return NO;
+        }
+        
+        conn = [[GCCancellableConnection alloc] initWithRequest:req
+                                                          queue:self.opQueue
+                                                     completion:completion];
+        __weak typeof(self) weakSelf = self;
+        conn.onCleanup = ^(GCCancellableConnection *finishedConn) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            @synchronized (strongSelf.activeConnections) {
+                [strongSelf.activeConnections removeObject:finishedConn];
+            }
+        };
+        
+        [self.activeConnections addObject:conn];
+        [conn start];
+    }
+    
+    return YES;
+}
+
+- (BOOL)stopAllLoading {
+    NSSet *connectionsToCancel = nil;
+    
+    @synchronized (self.activeConnections) {
+        self.loadGeneration++;
+        connectionsToCancel = [self.activeConnections copy];
+        [self.activeConnections removeAllObjects];
+    }
+    
+    for (GCCancellableConnection *conn in connectionsToCancel) {
+        [conn cancelImmediately];
+    }
+    
+    return YES;
+}
+
 - (BOOL)retrieveRequiredValuesFromScrapedGoogleClassroomPage {
-    NSMutableURLRequest* req = [self makeAuthenticatedRequestWithURL:@"https://classroom.google.com/u/7/h/st"];
-    NSURLResponse* res;
-    NSError* err;
-    NSData* data = [NSURLConnection sendSynchronousRequest:req returningResponse:&res error:&err];
+    NSUInteger currentGen;
+    @synchronized (self.activeConnections) {
+        currentGen = self.loadGeneration;
+    }
+    
+    NSMutableURLRequest* req = [self makeAuthenticatedRequestWithURL:@"https://classroom.google.com/h/st"];
+    __block NSURLResponse* res = nil;
+    __block NSError* err = nil;
+    __block NSData* data = nil;
+    
+    dispatch_semaphore_t scrapeSem = dispatch_semaphore_create(0);
+    BOOL started = [self startCancellableRequest:req generation:currentGen completion:^(NSURLResponse *response, NSData *responseData, NSError *error) {
+        res = response;
+        data = responseData;
+        err = error;
+        dispatch_semaphore_signal(scrapeSem);
+    }];
+    
+    if (!started) {
+        GC_DISPATCH_RELEASE(scrapeSem);
+        return NO;
+    }
+    
+    dispatch_semaphore_wait(scrapeSem, DISPATCH_TIME_FOREVER);
+    GC_DISPATCH_RELEASE(scrapeSem);
     
     if (err || ((NSHTTPURLResponse*)res).statusCode != 200) {
-        dispatch_async(dispatch_get_main_queue(), ^{[[NSAlert alertWithError:err] beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:^(NSModalResponse _){}];});
-        NSLog(@"retrieveRequiredValuesFromScrapedGoogleClassroomPage err: %@", err);
-        NSLog(@"the data: %@", [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
+        if (err.code != NSURLErrorCancelled) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSAlert alertWithError:err] beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:^(NSModalResponse _){}];
+            });
+            NSLog(@"retrieveRequiredValuesFromScrapedGoogleClassroomPage err: %@", err);
+            NSLog(@"the data: %@", [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
+            [[GCLoginManager main] refresh];
+        }
         dispatch_semaphore_signal(semaphore);
         return NO;
     }
@@ -119,6 +287,56 @@
     NSAssert(self.fsid, @"wiz_global_data.fsid was null. Data was read successfully.");
     NSAssert(self.attoken, @"wiz_global_data.attoken was null. Data was read successfully.");
     NSAssert(self.batchEndpoint, @"wiz_global_data.batchEndpoint was null. Data was read successfully.");
+    
+#warning THIS NEEDS TO BE REPLACED WITH SOMETHING MUCH BETTER, separation of logic (as seen in ap gov)
+    NSString *rawProfile = GCStr(wizGlobalData[@"x3UoP"]);
+    if ([rawProfile hasPrefix:@"%.@."]) {
+        NSString *jsonArrayString = [NSString stringWithFormat:@"[%@", [rawProfile substringFromIndex:4]];
+        NSError *profileErr = nil;
+        NSArray *x3Arr = GCArr([NSJSONSerialization JSONObjectWithData:[jsonArrayString dataUsingEncoding:NSUTF8StringEncoding]
+                                                               options:0
+                                                                 error:&profileErr]);
+        if (profileErr || x3Arr.count < 5) {
+            NSLog(@"Failed to parse x3UoP profile: %@ %@", profileErr, jsonArrayString);
+        } else {
+            NSArray *idWrapper = GCArr(x3Arr[0]);
+            NSString *uid = idWrapper.count > 0 ? GCStr(idWrapper[0]) : nil;
+            NSString *fullName = GCStr(x3Arr[1]);
+            NSString *email = GCStr(x3Arr[2]);
+            NSString *rawPhoto = GCStr(x3Arr[4]);
+            
+            if (uid.length > 0) {
+                NSManagedObjectContext *context = [[NSApp delegate] managedObjectContext]; // Replace with your MOC property
+                [context performBlockAndWait:^{
+                    NSFetchRequest *fr = [NSFetchRequest fetchRequestWithEntityName:@"GCUserProfile"];
+                    fr.predicate = [NSPredicate predicateWithFormat:@"id == %@", uid];
+                    fr.fetchLimit = 1;
+                    
+                    GCUserProfile *profile = [[context executeFetchRequest:fr error:NULL] firstObject];
+                    if (!profile) {
+                        profile = [NSEntityDescription insertNewObjectForEntityForName:@"GCUserProfile"
+                                                                inManagedObjectContext:context];
+                        profile.id = uid;
+                    }
+                    
+                    profile.name = fullName;
+                    profile.emailAddress = email;
+                    extern NSString* GCAddHttpProtocolIfMissingToURLString(NSString* string);
+                    profile.photoUrl = GCAddHttpProtocolIfMissingToURLString(rawPhoto);
+                    profile.me = @YES;
+                    
+                    NSError *saveError = nil;
+                    if ([context hasChanges] && ![context save:&saveError]) {
+                        NSLog(@"saving scraped user profile failed: %@", saveError);
+                    }
+                    [[GCDataManager shared] performSelector:@selector(pushImportToDisk)];
+                    
+                    [[GCLoginManager main] setAccountOwner:profile];
+                }];
+            }
+        }
+    }
+    
     self.inited = true;
     
     NSLog(@"loaded the retrieve: bl %@ fsid %@ attoken %@", self.bl, self.fsid, self.attoken);
@@ -126,8 +344,28 @@
 }
 
 - (void)makeBatchExecuteCallTo:(NSString*)_id body:(NSArray*)body comp:(void (^)(NSArray* courses, NSError*))comp {
+    NSUInteger currentGen;
+    @synchronized (self.activeConnections) {
+        currentGen = self.loadGeneration;
+    }
+    
     dispatch_async(self.networkQueue, ^{
-        if (!self.inited) return;
+        @synchronized (self.activeConnections) {
+            if (currentGen != self.loadGeneration) {
+                if (comp) {
+                    NSError *cancelErr = [NSError errorWithDomain:NSURLErrorDomain
+                                                             code:NSURLErrorCancelled
+                                                         userInfo:nil];
+                    comp(nil, cancelErr);
+                }
+                return;
+            }
+        }
+        
+        if (!self.inited) {
+            NSError* error = [NSError errorWithDomain:@"Not ready!" code:-6969 userInfo:nil];
+            comp(nil, error);
+        };
         NSMutableURLRequest* req = [self makeAuthenticatedRequestWithURL:[NSString stringWithFormat:@"https://classroom.google.com%@/data/batchexecute?rpcids=%@&source-path=%@&f.sid=%@&hl=en&_reqid=%d&bl=%@", self.batchEndpoint, _id, [@"/u/7/h/st" stringByAddingPercentEncodingWithAllowedCharacters:okForHTTP], self.fsid, reqid, self.bl]];
         
         NSError* err;
@@ -142,11 +380,16 @@
         [req setValue:@"application/x-www-form-urlencoded;charset=utf-8" forHTTPHeaderField:@"Content-Type"];
         [req setHTTPBody:bodyData];
         
-        [NSURLConnection sendAsynchronousRequest:req queue:self.opQueue completionHandler:^(NSURLResponse* res, NSData* data, NSError* err) {
+        [self startCancellableRequest:req generation:currentGen completion:^(NSURLResponse* res, NSData* data, NSError* err) {
             if (err){
-                NSAlert* alert = [NSAlert alertWithError:err];
-                dispatch_async(dispatch_get_main_queue(), ^{[alert beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:^(NSModalResponse _){}];});
-                NSLog(@"error was received: %@", err);
+                if ([err.domain isEqualToString:NSURLErrorDomain] && err.code == NSURLErrorCancelled) {
+                    NSLog(@"cancelled");
+                } else {
+                    NSLog(@"error was received: %@", err);
+                    NSAlert* alert = [NSAlert alertWithError:err];
+                    dispatch_async(dispatch_get_main_queue(), ^{[alert beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:^(NSModalResponse _){}];});
+                };
+                
                 comp(nil, err);
                 return;
             };
@@ -193,7 +436,7 @@
 - (BOOL)listCourses:(void (^)(NSArray*, NSError*))comp {
     [(GCMainWindow*)[[NSApp delegate] window] addLoadingItem:@"allCourses" type:@"courses"];
     
-    NSArray* bodyJSON = @[@[@[kgRPCListCourses, @"[[null,null,1,1],[1,1,1,1,1,1,1,1,[null,1,null,1,null,1,[1,1,1,1,1,1],null,[1],1,1,1,1,[1,1],[1,1]],1,1,null,null,1,null,null,null,null,null,null,[1,1,1,1,1,1,1],1,null,null,1,null,null,null,[1,1],1,1,null,null,1,1,1,1,null,1,1,[null,null,null,null,1,1,null,null,1,null,null,null,null,null,null,null,null,1,1,1,1,1,1],null,[1,1,1],[1,1,null,1],1,1,1,[[[1,1,1],1],[[[1,1]]],1],null,1,[1,1],null,null,1,null,[null,null,1],1],[[null,[[1]]],null,null,[1,2,3],null,null,[1,2]]]", null, @"generic"]]];
+    NSArray* bodyJSON = @[@[@[kgRPCListCourses, @"[[null,null,1,1],[1,1,1,1,1,1,1,1,[null,1,null,1,null,1,[1,1,1,1,1,1],null,[1],1,1,1,1,[1,1],[1,1]],1,1,null,null,null,1,null,null,1,null,null,[1,1,1,1,1,1,1],1,1,null,1,null,null,null,[1,1],1,1,1,1,1,1,1,1,null,1,1,[null,null,null,null,1,1,null,null,1,null,null,null,null,null,null,null,null,1,1,1,1,1,1],[1,null,1,1,1,1,1,0,0,1],[1,1,1],[1,1,null,1],1,1,1,[[[1,1,1],1],[[[1,1]]],1],null,1,[1,1],null,null,1,null,[null,null,1],1],[[null,[[1]]],null,null,[1,2,3],null,null,[1,2]]]", null, @"generic"]]];
     
     [self makeBatchExecuteCallTo:kgRPCListCourses body:bodyJSON comp:^(NSArray* courses, NSError* err) {
         if (err) NSLog(@"an error occurred listing courses: %@", err);

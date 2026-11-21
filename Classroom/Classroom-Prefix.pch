@@ -11,4 +11,8 @@
     @interface NSColor (Hex)
         + (NSColor *)colorFromHexString:(NSString *)hexString;
     @end
+
+    @interface NSURLComponents (QueryParams)
+        - (NSDictionary *)queryParams;
+    @end
 #endif

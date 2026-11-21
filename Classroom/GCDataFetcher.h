@@ -13,6 +13,7 @@
 
 + (instancetype)main;
 - (BOOL)retrieveRequiredValuesFromScrapedGoogleClassroomPage;
+- (BOOL)stopAllLoading;
 
 #pragma mark - requires scope classroom.courses.readonly
 // https://classroom.googleapis.com/v1/courses/{idStr}

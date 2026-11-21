@@ -2,14 +2,14 @@
 //  GCCourse.h
 //  Classroom
 //
-//  Created by Adithiya Venkatakrishnan on 15/11/2026.
+//  Created by Adithiya Venkatakrishnan on 18/11/2026.
 //  Copyright (c) 2026 atomtables. All rights reserved.
 //
 
 #import <Foundation/Foundation.h>
 #import <CoreData/CoreData.h>
 
-@class GCMaterial, GCUserProfile;
+@class GCAnnouncement, GCMaterial, GCUserProfile;
 
 @interface GCCourse : NSManagedObject
 
@@ -44,21 +44,21 @@
 @property (nonatomic, retain) NSDate * updateTime;
 @property (nonatomic, retain) NSNumber * userSelectedPosition;
 @property (nonatomic, retain) NSOrderedSet *announcements;
-@property (nonatomic, retain) NSSet *students;
-@property (nonatomic, retain) NSSet *teacher;
 @property (nonatomic, retain) GCMaterial *materials;
+@property (nonatomic, retain) NSSet *students;
+@property (nonatomic, retain) NSOrderedSet *teacher;
 @end
 
 @interface GCCourse (CoreDataGeneratedAccessors)
 
-- (void)insertObject:(NSManagedObject *)value inAnnouncementsAtIndex:(NSUInteger)idx;
+- (void)insertObject:(GCAnnouncement *)value inAnnouncementsAtIndex:(NSUInteger)idx;
 - (void)removeObjectFromAnnouncementsAtIndex:(NSUInteger)idx;
 - (void)insertAnnouncements:(NSArray *)value atIndexes:(NSIndexSet *)indexes;
 - (void)removeAnnouncementsAtIndexes:(NSIndexSet *)indexes;
-- (void)replaceObjectInAnnouncementsAtIndex:(NSUInteger)idx withObject:(NSManagedObject *)value;
+- (void)replaceObjectInAnnouncementsAtIndex:(NSUInteger)idx withObject:(GCAnnouncement *)value;
 - (void)replaceAnnouncementsAtIndexes:(NSIndexSet *)indexes withAnnouncements:(NSArray *)values;
-- (void)addAnnouncementsObject:(NSManagedObject *)value;
-- (void)removeAnnouncementsObject:(NSManagedObject *)value;
+- (void)addAnnouncementsObject:(GCAnnouncement *)value;
+- (void)removeAnnouncementsObject:(GCAnnouncement *)value;
 - (void)addAnnouncements:(NSOrderedSet *)values;
 - (void)removeAnnouncements:(NSOrderedSet *)values;
 - (void)addStudentsObject:(GCUserProfile *)value;
@@ -66,9 +66,14 @@
 - (void)addStudents:(NSSet *)values;
 - (void)removeStudents:(NSSet *)values;
 
+- (void)insertObject:(GCUserProfile *)value inTeacherAtIndex:(NSUInteger)idx;
+- (void)removeObjectFromTeacherAtIndex:(NSUInteger)idx;
+- (void)insertTeacher:(NSArray *)value atIndexes:(NSIndexSet *)indexes;
+- (void)removeTeacherAtIndexes:(NSIndexSet *)indexes;
+- (void)replaceObjectInTeacherAtIndex:(NSUInteger)idx withObject:(GCUserProfile *)value;
+- (void)replaceTeacherAtIndexes:(NSIndexSet *)indexes withTeacher:(NSArray *)values;
 - (void)addTeacherObject:(GCUserProfile *)value;
 - (void)removeTeacherObject:(GCUserProfile *)value;
-- (void)addTeacher:(NSSet *)values;
-- (void)removeTeacher:(NSSet *)values;
-
+- (void)addTeacher:(NSOrderedSet *)values;
+- (void)removeTeacher:(NSOrderedSet *)values;
 @end

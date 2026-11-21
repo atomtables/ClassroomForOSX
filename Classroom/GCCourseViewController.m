@@ -29,13 +29,21 @@ static void* GCAnnouncementsContext = &GCAnnouncementsContext;
 {
     self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
     if (self) {
-        announcementWindowControllers = [[NSMutableArray alloc] init];
     }
     return self;
 }
 
+- (void)invalidateAllCourses {
+    NSArray* arr = [announcementWindowControllers copy];
+    for (GCAnnouncementInfoWindowController* c in arr) {
+        // this should take care of everything
+        [c close];
+    }
+}
+
 - (void)loadView {
     [super loadView];
+    announcementWindowControllers = [NSMutableArray array];
     [self.announcementsTableView setTarget:self];
     [self.announcementsTableView setDoubleAction:@selector(announcementDoubleClicked:)];
 }
@@ -45,6 +53,7 @@ NSString* announcements(NSString* item) {
 }
 
 - (void)dealloc {
+    [self invalidateAllCourses];
     if (_course) [[GCDataManager shared] removeObserver:self forKeyPath:announcements(_course.id)];
 }
 
@@ -77,7 +86,6 @@ NSString* announcements(NSString* item) {
     
     // or just end it
     GCAnnouncementInfoWindowController* wc = [[GCAnnouncementInfoWindowController alloc] initWithAnnouncement:announcement];
-    if (!announcementWindowControllers) announcementWindowControllers = [NSMutableArray array];
     [announcementWindowControllers addObject:wc];
     
     // dereference window rahhhhhh
@@ -90,6 +98,32 @@ NSString* announcements(NSString* item) {
     }];
     
     [wc showWindow:self];
+}
+
+- (CGFloat)tableView:(NSTableView *)tableView sizeToFitWidthOfColumn:(NSInteger)column {
+    NSTableColumn *tableColumn = tableView.tableColumns[column];
+    
+    // 1. Start with the minimum width needed to display the column header title
+    CGFloat maxWidth = [tableColumn.headerCell cellSize].width;
+    
+    // 2. Measure visible rows (plus a small buffer) for fast performance
+    NSRange visibleRows = [tableView rowsInRect:tableView.visibleRect];
+    NSInteger startRow = MAX(0, (NSInteger)visibleRows.location - 10);
+    NSInteger endRow = MIN(tableView.numberOfRows, (NSInteger)NSMaxRange(visibleRows) + 10);
+    for (NSInteger row = startRow; row < endRow; row++) {
+         NSTableCellView *cellView = [tableView viewAtColumn:column row:row makeIfNecessary:YES];
+         CGFloat textWidth = cellView.fittingSize.width + 24;
+        
+        if (textWidth > maxWidth) {
+            maxWidth = textWidth;
+        }
+    }
+    
+    // 3. Add padding for cell margins and respect column min/max bounds
+    CGFloat padding = 12.0;
+    CGFloat finalWidth = maxWidth + padding;
+    
+    return MAX(tableColumn.minWidth, MIN(tableColumn.maxWidth, finalWidth));
 }
 
 @end

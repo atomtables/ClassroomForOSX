@@ -9,8 +9,11 @@
 #import "GCAppDelegate.h"
 #import "GCLoginManager.h"
 #import "GCDataManager.h"
+#import "GCLoginWebViewWindow.h"
 
-@implementation GCAppDelegate
+@implementation GCAppDelegate {
+    id _;
+}
 
 @synthesize persistentStoreCoordinator = _persistentStoreCoordinator;
 @synthesize managedObjectModel = _managedObjectModel;

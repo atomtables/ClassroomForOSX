@@ -17,8 +17,6 @@
         sharedInstance = [[self alloc] init];
     });
     
-#error Set the necessary values
-    
     return sharedInstance;
 }
 

@@ -9,8 +9,6 @@
 #import <Foundation/Foundation.h>
 #import "GCUserProfile.h"
 
-extern NSString* cookies();
-
 @interface GCLoginManager : NSObject
 
 + (instancetype)main;
@@ -24,21 +22,15 @@ extern NSString* cookies();
 @property (nonatomic, readonly) int success;
 
 // JWT token btw
-@property (nonatomic) NSString* accountOwner;
-@property (nonatomic) NSDictionary* account;
-@property (nonatomic) GCUserProfile* userProfile;
+@property (nonatomic) GCUserProfile* accountOwner;
+@property (nonatomic, readwrite) NSString* cookies;
 
-// this is the primary code by which authentication happens
-@property (nonatomic) NSString* accessCode;
-@property (nonatomic) NSArray* authorisedScopes;
-// this is if the user is even authenticated.
+// this is if the user is even authenticated. if they have cookies stored
 @property (nonatomic, readonly) BOOL isAuthenticated;
+// this is if the user's cookies work and we got the values we expect
 @property (nonatomic, readonly) BOOL isLoggedIn;
 
-- (void)runRedirectUri;
 - (void)checkAuthenticationState;
-- (void)listenForRedirectUri:(NSString*)uri;
-- (void)stopAuthFlow;
-- (void)reset;
+- (void)refresh;
 
 @end

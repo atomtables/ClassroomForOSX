@@ -139,6 +139,10 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
     BOOL loadingPanelActive;
 }
 
+- (void)invalidateCourseViewCourses {
+    [self.courseViewController invalidateAllCourses];
+}
+
 - (void)awakeFromNib {
     [super awakeFromNib];
     
@@ -184,9 +188,10 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
         
 //        self.sidebarOutlineView.wantsLayer = YES;
 //        self.sidebarOutlineView.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        
+        [self.loadingSymbol startAnimation:self];
     }
     didAwake = true;
+
 }
 
 //- (long)uniqueCountOfLoadingItems {
@@ -375,7 +380,6 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
     if (show == loadingPanelActive) return;
     loadingPanelActive = show;
     
-    if (show) [self.loadingSymbol startAnimation:self];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
         context.duration = 0.2;
         [[self.heightConstraint animator] setConstant:show ? 48 : 0];

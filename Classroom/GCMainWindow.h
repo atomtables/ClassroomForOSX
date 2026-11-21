@@ -29,5 +29,6 @@
 
 - (void)addLoadingItem:(NSString*)item type:(NSString*)type;
 - (void)removeLoadingItem:(NSString*)item type:(NSString*)type;
+- (void)invalidateCourseViewCourses;
 
 @end

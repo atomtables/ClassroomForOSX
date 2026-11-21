@@ -18,4 +18,6 @@
 @property (strong, nonatomic) GCCourse* course;
 @property (strong, readonly) NSArray* courseAnnouncements;
 
+- (void)invalidateAllCourses;
+
 @end

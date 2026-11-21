@@ -131,14 +131,14 @@ static NSString *const GCCourseRowPboardType = @"dev.atomtables.Classroom.course
     GCCourse* course = courses[row];
     GCCourseTableCellView* cell = [tableView makeViewWithIdentifier:@"className" owner:self];
     cell.textField.stringValue = course.name ?: @"Untitled Course";
-    [GCImageCache loadImageFromURL:[NSURL URLWithString:((GCUserProfile*)course.teacher.anyObject).photoUrl] completion:^(NSImage* img, NSError* err){
+    [GCImageCache loadImageFromURL:[NSURL URLWithString:((GCUserProfile*)course.teacher.firstObject).photoUrl] completion:^(NSImage* img, NSError* err){
         if (err || !img) {
             cell.imageView.image = [NSImage imageNamed:NSImageNameCaution];
         } else {
             cell.imageView.image = img;
         }
     }];
-    cell.information.stringValue = [NSString stringWithFormat:@"%@", ((GCUserProfile*)course.teacher.anyObject).name];
+    cell.information.stringValue = [NSString stringWithFormat:@"%@", ((GCUserProfile*)course.teacher.firstObject).name];
     return cell;
 }
 

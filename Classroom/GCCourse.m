@@ -2,11 +2,12 @@
 //  GCCourse.m
 //  Classroom
 //
-//  Created by Adithiya Venkatakrishnan on 15/11/2026.
+//  Created by Adithiya Venkatakrishnan on 18/11/2026.
 //  Copyright (c) 2026 atomtables. All rights reserved.
 //
 
 #import "GCCourse.h"
+#import "GCAnnouncement.h"
 #import "GCMaterial.h"
 #import "GCUserProfile.h"
 
@@ -44,8 +45,8 @@
 @dynamic updateTime;
 @dynamic userSelectedPosition;
 @dynamic announcements;
+@dynamic materials;
 @dynamic students;
 @dynamic teacher;
-@dynamic materials;
 
 @end

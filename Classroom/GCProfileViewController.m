@@ -9,6 +9,10 @@
 #import "GCProfileViewController.h"
 #import "GCLoginManager.h"
 #import "GCImageCache.h"
+#import "GCLoginWebViewWindow.h"
+#import "GCDataFetcher.h"
+#import "GCMainWindow.h"
+#import "GCDataManager.h"
 
 @interface GCProfileViewController ()
 
@@ -19,6 +23,7 @@
 @implementation GCProfileViewController {
     BOOL bindedToStep;
     BOOL inited;
+    GCLoginWebViewWindow* sheet;
 }
 
 - (id)initWithNibName:(NSString *)nibNameOrNil bundle:(NSBundle *)nibBundleOrNil
@@ -26,9 +31,14 @@
     self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil];
     if (self) {
         [[GCLoginManager main] addObserver:self
-                                forKeyPath:@"isAuthenticated"
+                                forKeyPath:@"isLoggedIn"
                                    options:(NSKeyValueObservingOptionNew)
                                    context:nil];
+        [[GCLoginManager main] addObserver:self
+                                forKeyPath:@"step"
+                                   options:(NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew)
+                                   context:nil];
+
     }
     return self;
 }
@@ -40,11 +50,11 @@
 }
 
 - (void)dealloc {
-    [[GCLoginManager main] removeObserver:self forKeyPath:@"isAuthenticated"];
-    if (bindedToStep) {
+    [[GCLoginManager main] removeObserver:self forKeyPath:@"isLoggedIn"];
+//    if (bindedToStep) {
         [[GCLoginManager main] removeObserver:self forKeyPath:@"step"];
-        bindedToStep = NO;
-    }
+//        bindedToStep = NO;
+//    }
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath
@@ -53,26 +63,79 @@
                        context:(void *)context {
     // Check both the object type and the specific keyPath
     if ([object isKindOfClass:[GCLoginManager class]]) {
-        if ([keyPath isEqualToString:@"isAuthenticated"]) [self updateUIWithAuthenticationState:change];
+        if ([keyPath isEqualToString:@"isLoggedIn"]) [self updateUIWithAuthenticationState:change];
         if ([keyPath isEqualToString:@"step"]) [self updateSheetUI];
+    } else if ([object isKindOfClass:[GCMainWindow class]]) {
+        if ([keyPath isEqualToString:@"totalLoadingCount"]) {
+            if ([change[NSKeyValueChangeNewKey] isEqual:@0]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    // finished, we can just delete everything and log out.
+                    NSPersistentStoreCoordinator *coordinator = [[NSApp delegate] persistentStoreCoordinator];
+                    [[[NSApp delegate] managedObjectContext] reset];
+                    NSArray *stores = [[coordinator persistentStores] copy];
+                    NSFileManager *fileManager = [NSFileManager defaultManager];
+                    
+                    for (NSPersistentStore *store in stores) {
+                        NSURL *storeURL = [store URL];
+                        NSString *storeType = [store type];
+                        NSDictionary *options = [store options];
+                        NSError *error = nil;
+                        if (![coordinator removePersistentStore:store error:&error]) {
+                            NSLog(@"Failed to remove store: %@", error);
+                            continue;
+                        }
+                        if ([storeURL isFileURL]) {
+                            NSString *path = [storeURL path];
+                            NSArray *filesToDelete = @[
+                                                       path,
+                                                       [path stringByAppendingString:@"-wal"],
+                                                       [path stringByAppendingString:@"-shm"],
+                                                       [path stringByAppendingString:@"-journal"]
+                                                       ];
+                            
+                            for (NSString *filePath in filesToDelete) {
+                                if ([fileManager fileExistsAtPath:filePath]) {
+                                    [fileManager removeItemAtPath:filePath error:&error];
+                                }
+                            }
+                        }
+                        if (![coordinator addPersistentStoreWithType:storeType
+                                                       configuration:nil
+                                                                 URL:storeURL
+                                                             options:options
+                                                               error:&error]) {
+                            NSLog(@"Failed to re-add store: %@", error);
+                        }
+                        
+                        [[GCLoginManager main] setAccountOwner:nil];
+                        [[GCLoginManager main] setCookies:nil];
+                        [[GCDataManager shared] invalidateAllData];
+                        [(GCMainWindow*)[[NSApp delegate] window] invalidateCourseViewCourses];
+                        
+                        [[GCLoginManager main] checkAuthenticationState];
+                    }
+                });
+            }
+        }
     } else {
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
     }
 }
 
 - (void)updateUIWithAuthenticationState:(NSDictionary *)change {
-    BOOL authenticated = change[NSKeyValueChangeNewKey] ? [change[NSKeyValueChangeNewKey] boolValue] : [[GCLoginManager main] isAuthenticated];
+    BOOL authenticated = change[NSKeyValueChangeNewKey] ? [change[NSKeyValueChangeNewKey] boolValue] : [[GCLoginManager main] isLoggedIn];
     
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!authenticated) {
             [self.logInOutButton setTitle:@"Log In"];
             [self.name setStringValue:@"Not logged in"];
-            [self.email setStringValue:@""];
+            [self.email setStringValue:@"Log in to use this application!"];
+            [self.pfp setImage:[NSImage imageNamed:NSImageNameUser]];
         } else {
             [self.logInOutButton setTitle:@"Log Out"];
-            [self.name setStringValue:[[GCLoginManager main] account][@"name"] ?: @"Unknown"];
-            [self.email setStringValue:[[GCLoginManager main] account][@"email"] ?: @"Unknown again"];
-            [GCImageCache loadImageFromURL:[NSURL URLWithString:[[GCLoginManager main] account][@"picture"]] completion:^(NSImage* img, NSError* err){
+            [self.name setStringValue:[[GCLoginManager main] accountOwner].name];
+            [self.email setStringValue:[[GCLoginManager main] accountOwner].emailAddress];
+            [GCImageCache loadImageFromURL:[NSURL URLWithString:[[GCLoginManager main] accountOwner].photoUrl] completion:^(NSImage* img, NSError* err){
                 if (err || !img) {
                     self.pfp.image = [NSImage imageNamed:NSImageNameCaution];
                 } else {
@@ -81,6 +144,37 @@
             }];
         }
     });
+}
+
+- (IBAction)showLoginItem:(id)sender {
+    if ([[GCLoginManager main] isAuthenticated]) {
+        NSAlert* alert = [NSAlert alertWithMessageText:@"Are you sure you would like to log out?" defaultButton:@"Yes" alternateButton:@"No" otherButton:nil informativeTextWithFormat:@"You will need to log back in at a later time, and your Classroom data will be wiped from your local disk."];
+        [alert beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse code) {
+            if (code == NSModalResponseOK) {
+                // this will kill any completion handler from running that hasn't already
+                [[GCDataFetcher main] stopAllLoading];
+                // we'll also wait for any existing loading things to stop loading
+                // as from the main window obviously
+                [[[NSApp delegate] window] addObserver:self
+                                            forKeyPath:@"totalLoadingCount"
+                                               options:(NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew)
+                                               context:nil];
+            }
+        }];
+    } else {
+        sheet = [[GCLoginWebViewWindow alloc] initWithWindowNibName:@"GCLoginWebViewWindow"];
+        
+        NSWindow *sheetWindow = sheet.window;
+        [sheetWindow orderOut:nil]; // Ensures it isn't visible before beginSheet: runs
+        
+        __weak typeof(self) weakSelf = self;
+        [self.view.window beginSheet:sheetWindow completionHandler:^(NSModalResponse returnCode) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf) {
+                strongSelf->sheet = nil;
+            }
+        }];
+    }
 }
 
 - (void)updateSheetUI {
@@ -106,41 +200,35 @@
                 }];
             }
         }
+    } else {
+        [self.view.window beginSheet:self.logInSheetForShowingProgress completionHandler:^(NSModalResponse returnCode) {
+            [self.pi stopAnimation:nil];
+            @try {
+                if (bindedToStep) {
+                    [[GCLoginManager main] removeObserver:self forKeyPath:@"step"];
+                    bindedToStep = NO;
+                }
+//                NSTimer* timer = [NSTimer timerWithTimeInterval:1 target:[GCLoginManager main] selector:@selector(reset) userInfo:nil repeats:NO];
+//                [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+            } @catch (NSError* e) {
+                NSLog(@"an error occured removing the observer from step. most likely it was already removed: %@", e);
+            }
+        }];
+        [self.pi startAnimation:nil];
     }
 }
 
 - (IBAction)attemptToLogOut:(NSButton*)sender {
-    [[GCLoginManager main] reset];
-    [self.logInStatusIndicator setStringValue:[NSString stringWithFormat:@"Step %d/5: %@", [[GCLoginManager main] step], [[GCLoginManager main] status]]];
-    [self.view.window beginSheet:self.logInSheetForShowingProgress completionHandler:^(NSModalResponse returnCode) {
-        [self.pi stopAnimation:nil];
-        @try {
-            if (bindedToStep) {
-                [[GCLoginManager main] removeObserver:self forKeyPath:@"step"];
-                bindedToStep = NO;
-            }
-            NSTimer* timer = [NSTimer timerWithTimeInterval:1 target:[GCLoginManager main] selector:@selector(reset) userInfo:nil repeats:NO];
-            [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
-        } @catch (NSError* e) {
-            NSLog(@"an error occured removing the observer from step. most likely it was already removed: %@", e);
-        }
-    }];
-    [self.pi startAnimation:nil];
+    [self.logInStatusIndicator setStringValue:[NSString stringWithFormat:@"Step %d: %@", [[GCLoginManager main] step], [[GCLoginManager main] status]]];
     
     if (!bindedToStep) {
-        [[GCLoginManager main] addObserver:self
-                                forKeyPath:@"step"
-                                   options:(NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew)
-                                   context:nil];
-        bindedToStep = YES;
+                bindedToStep = YES;
     }
     
     
-    [[GCLoginManager main] runRedirectUri];
 }
 
 - (IBAction)endSheet:(NSButton*)sender {
-    [[GCLoginManager main] stopAuthFlow];
     [self.view.window endSheet:self.logInSheetForShowingProgress];
 }
 

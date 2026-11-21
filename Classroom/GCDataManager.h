@@ -9,6 +9,11 @@
 #import "Models.h"
 #import <Foundation/Foundation.h>
 
+extern id GCExpect(id v, Class cls, const char *fn, int line);
+#define GCStr(v) ((NSString *)GCExpect((v), [NSString class], __PRETTY_FUNCTION__, __LINE__))
+#define GCNum(v) ((NSNumber *)GCExpect((v), [NSNumber class], __PRETTY_FUNCTION__, __LINE__))
+#define GCArr(v) ((NSArray *)GCExpect((v), [NSArray class], __PRETTY_FUNCTION__, __LINE__))
+
 // This is what the app interacts with to get data. This will cache course data,
 // assignment data, etc. in storage so it can be interacted with offline, but will always
 // attempt to get the latest data online with caching periods of maybe 30 seconds.
@@ -19,5 +24,7 @@
 
 + (instancetype)shared;
 - (id)init NS_UNAVAILABLE;
+
+- (void)invalidateAllData;
 
 @end
