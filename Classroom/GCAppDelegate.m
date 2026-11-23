@@ -90,7 +90,7 @@
             return nil;
         }
     }
-#ifdef DEBUG
+#ifndef DEBUG
     // In DEBUG mode, use an in-memory store.
     // It requires no URL (nil) and vanishes when the app quits.
     NSString *storeType = NSInMemoryStoreType;

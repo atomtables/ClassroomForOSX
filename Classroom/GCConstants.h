@@ -24,6 +24,7 @@
 #define kgRPCListDriveFoldersForCourses @"O1Xqee"
 #define kgRPCListPeople @"UG41I"
 #define kgRPCListStreamForClass @"pONvgf"
+#define kgRPCListAttachmentsForPost @"t51ITc"
 
 #pragma mark - NotificationCenter
 

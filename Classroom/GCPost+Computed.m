@@ -35,4 +35,20 @@
                                             options:opts documentAttributes:NULL error:NULL];
 }
 
++ (NSSet*)keyPathsForValuesAffectingHasAttachments {
+    return [NSSet setWithObjects:@"attachments", nil];
+}
+
+- (BOOL)hasAttachments {
+    return self.attachments.count > 0;
+}
+
++ (NSSet*)keyPathsForValuesAffectingAttachmentCountString {
+    return [NSSet setWithObjects:@"attachments", nil];
+}
+
+- (NSString*)attachmentCountString {
+    return [@"Attachments (%@)" formatWith:@(self.attachments.count)];
+}
+
 @end

@@ -11,4 +11,6 @@
 @interface GCPost (Edited)
 - (id)editedDate;
 - (NSAttributedString*)attributedString;
+- (BOOL)hasAttachments;
+- (NSString*)attachmentCountString
 @end

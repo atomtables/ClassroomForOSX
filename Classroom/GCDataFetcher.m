@@ -11,6 +11,7 @@
 #import "GCDataManager.h"
 #import "GCAppDelegate.h"
 #import "GCMainWindow.h"
+#import "Models.h"
 
 #if !OS_OBJECT_USE_OBJC
 #define GC_DISPATCH_RELEASE(obj) if (obj) { dispatch_release(obj); }
@@ -409,23 +410,40 @@
             };
             
             // the data at [0][2] must be non-null and non-empty for a request to succeed.
-            if (content[0][2] == null || [content[0][2] isEqualToString:@"[]\n"]) {
-                err = [NSError errorWithDomain:AppErrorDomain
-                                          code:DataFetchFailedErrorCode
-                                      userInfo:@{
-                                                 NSLocalizedDescriptionKey: @"The client was unable to fetch the necessary data from the server. This may be due to a failure to recieve said data, or a server-side failure. Try again in a few minutes, or if this continues, report this as a bug. The server returned error code: %d"
-                                                 }];
-                NSLog(@"content[0][5][0]: %@", content[0][5][0]);
-                NSLog(@"content[0][2]:%@", content[0][2]);
-                comp(nil, err);
-                return;
+            BOOL sawResult = NO;
+            for (NSUInteger i = 0; i < content.count; i++) {
+                NSArray *row = content[i];
+                if (![row isKindOfClass:[NSArray class]] || row.count == 0 ||
+                    ![row[0] isEqual:@"wrb.fr"]) continue;
+                
+                sawResult = YES;
+                id raw = row.count > 2 ? row[2] : nil;
+                if (![raw isKindOfClass:[NSString class]] || [raw isEqualToString:@"[]\n"]) {
+                    NSLog(@"rpc failed, row: %@", row);
+                    comp(nil, [NSError errorWithDomain:AppErrorDomain code:DataFetchFailedErrorCode
+                                              userInfo:@{NSLocalizedDescriptionKey: @"The client was unable to fetch the necessary data from the server."}]);
+                    return;
+                }
+                
+                NSError *parseErr = nil;
+                id parsed = [NSJSONSerialization JSONObjectWithData:[raw dataUsingEncoding:NSUTF8StringEncoding]
+                                                            options:0 error:&parseErr];
+                if (!parsed) {
+                    NSLog(@"failed to parse rpc payload: %@", parseErr);
+                    comp(nil, parseErr);
+                    return;
+                }
+                
+                NSMutableArray *m = [row mutableCopy];
+                m[2] = parsed;
+                content[i] = m;
             }
             
-            content[0] = [content[0] mutableCopy];
-            content[0][2] = [NSJSONSerialization JSONObjectWithData:[content[0][2] dataUsingEncoding:NSUTF8StringEncoding]
-                                                            options:0
-                                                              error:&err];
-            
+            if (!sawResult) {
+                NSLog(@"no data returned form server");
+                comp(nil, [NSError errorWithDomain:AppErrorDomain code:DataFetchFailedErrorCode
+                                          userInfo:@{NSLocalizedDescriptionKey: @"The client was unable to fetch the necessary data from the server."}]);
+            }
             comp(content, nil);
         }];
     });
@@ -475,6 +493,40 @@
         for (NSString* userId in userIds) {
             [(GCMainWindow*)[[NSApp delegate] window] removeLoadingItem:userId type:@"user profiles"];
         }
+    }];
+    
+    return YES;
+}
+
+- (BOOL)listAllAttachmentsToPost:(NSString*)postId course:(NSString*)courseId completion:(void (^)(NSArray*, NSError*))comp {
+    [(GCMainWindow*)[[NSApp delegate] window] addLoadingItem:[NSString stringWithFormat:@"attachments:%@", postId] type:@"attachments"];
+    
+    NSArray* bodyJSON = @[@[@[kgRPCListAttachmentsForPost, [@"[[null,null,1,0],[[\"%@\",[\"%@\"]]],[[null,1,1,1,1,1,null,1,1,1,1,1,1,null,[[1,1,1,1,1],1,1,1,1,1,1],[[1,1,1,1,1],1,1,1,[1,1],1],1,null,1,[[1,1,1,1,1],1,1],1,[[1,1,1,1,1],1]]]]" formatWith:postId, courseId], null, @"generic"]]];
+    
+    [self makeBatchExecuteCallTo:kgRPCListAttachmentsForPost body:bodyJSON comp:^(NSArray* courses, NSError* err) {
+        if (err) NSLog(@"an error occurred listing attachments for post %@ (course %@): %@", postId, courseId, err);
+        NSLog(@"Attachments for post %@ (course %@) have been fetched", postId, courseId);
+        comp(courses, err);
+        [(GCMainWindow*)[[NSApp delegate] window] removeLoadingItem:[NSString stringWithFormat:@"attachments:%@", postId] type:@"attachments"];
+    }];
+    
+    return YES;
+}
+
+- (BOOL)listAllAttachmentsToPosts:(NSArray*)posts completion:(void (^)(NSArray*, NSError*))comp {
+    NSString* token = [@"attachments:all:%@:%d:%@" formatWith:[posts.firstObject id], [posts count], [posts.lastObject id]];
+    [(GCMainWindow*)[[NSApp delegate] window] addLoadingItem:token type:@"attachments"];
+    
+    NSArray* bodyJSON = @[[@[] mutableCopy]];
+    for (int i = 0; i < posts.count; i++) {
+        [bodyJSON[0] addObject:@[kgRPCListAttachmentsForPost, [@"[[null,null,1,0],[[\"%@\",[\"%@\"]]],[[null,1,1,1,1,1,null,1,1,1,1,1,1,null,[[1,1,1,1,1],1,1,1,1,1,1],[[1,1,1,1,1],1,1,1,[1,1],1],1,null,1,[[1,1,1,1,1],1,1],1,[[1,1,1,1,1],1]]]]" formatWith:[posts[i] id], [(id)posts[i] course].id], null, [@(i) stringValue]]];
+    }
+    
+    [self makeBatchExecuteCallTo:kgRPCListAttachmentsForPost body:bodyJSON comp:^(NSArray* courses, NSError* err) {
+        if (err) NSLog(@"an error occurred listing attachments for many posts (token:%@): %@", token, err);
+        NSLog(@"Attachments for many posts (token %@) have been fetched", token);
+        comp(courses, err);
+        [(GCMainWindow*)[[NSApp delegate] window] removeLoadingItem:token type:@"attachments"];
     }];
     
     return YES;

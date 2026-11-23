@@ -4,6 +4,25 @@
         <relationship name="author" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GCUserProfile" syncable="YES"/>
         <relationship name="course" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GCCourse" inverseName="announcements" inverseEntity="GCCourse" syncable="YES"/>
     </entity>
+    <entity name="GCAttachment" representedClassName="GCAttachment" syncable="YES">
+        <attribute name="displayIcon" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="displayType" optional="YES" attributeType="Integer 16" defaultValueString="0" syncable="YES"/>
+        <attribute name="driveFileLink" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveFileName" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveFileThumbnail" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveFileViewerUploadLink" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveId" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveInAppEditorLink" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="driveShareMode" optional="YES" attributeType="Integer 16" defaultValueString="0" syncable="YES"/>
+        <attribute name="id" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="link" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="materialType" optional="YES" attributeType="Integer 16" defaultValueString="0" syncable="YES"/>
+        <attribute name="mimeType" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="name" optional="YES" attributeType="String" syncable="YES"/>
+        <attribute name="status" optional="YES" attributeType="Integer 16" defaultValueString="0" syncable="YES"/>
+        <relationship name="course" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GCCourse" syncable="YES"/>
+        <relationship name="post" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GCPost" inverseName="attachments" inverseEntity="GCPost" syncable="YES"/>
+    </entity>
     <entity name="GCCourse" representedClassName="GCCourse" syncable="YES">
         <attribute name="alternateLink" optional="YES" attributeType="String" syncable="YES"/>
         <attribute name="banner" optional="YES" attributeType="String" syncable="YES"/>
@@ -60,6 +79,7 @@
         <attribute name="title" optional="YES" attributeType="String" spotlightIndexingEnabled="YES" syncable="YES"/>
         <attribute name="topicId" optional="YES" attributeType="String" syncable="YES"/>
         <attribute name="updateTime" optional="YES" attributeType="Date" syncable="YES"/>
+        <relationship name="attachments" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GCAttachment" inverseName="post" inverseEntity="GCAttachment" syncable="YES"/>
     </entity>
     <entity name="GCUserProfile" representedClassName="GCUserProfile" syncable="YES">
         <attribute name="emailAddress" optional="YES" attributeType="String" indexed="YES" syncable="YES"/>
@@ -70,10 +90,11 @@
         <relationship name="teachingCourses" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GCCourse" inverseName="teacher" inverseEntity="GCCourse" syncable="YES"/>
     </entity>
     <elements>
-        <element name="GCAnnouncement" positionX="-4077" positionY="-189" width="128" height="73"/>
-        <element name="GCCourse" positionX="-4176" positionY="-349" width="128" height="555"/>
-        <element name="GCMaterial" positionX="-4086" positionY="-198" width="128" height="73"/>
-        <element name="GCPost" positionX="-4086" positionY="-198" width="128" height="268"/>
-        <element name="GCUserProfile" positionX="-3989" positionY="-307" width="128" height="133"/>
+        <element name="GCAnnouncement" positionX="-4682" positionY="-198" width="128" height="73"/>
+        <element name="GCCourse" positionX="-4932" positionY="-303" width="128" height="555"/>
+        <element name="GCMaterial" positionX="-4725" positionY="-280" width="128" height="73"/>
+        <element name="GCPost" positionX="-4536" positionY="-99" width="128" height="283"/>
+        <element name="GCUserProfile" positionX="-4529" positionY="-268" width="128" height="133"/>
+        <element name="GCAttachment" positionX="-4736" positionY="-108" width="128" height="298"/>
     </elements>
 </model>

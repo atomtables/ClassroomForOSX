@@ -11,3 +11,4 @@
 #import "GCPost.h"
 #import "GCMaterial.h"
 #import "GCAnnouncement.h"
+#import "GCAttachment.h"

@@ -14,6 +14,9 @@
 #import "GCAnnouncement.h"
 #import "GCInnerSchemas.h"
 #import "GCConstants.h"
+#import "Models.h"
+#import "GCImageCache.h"
+#import "GCAttachment.h"
 #import <libkern/OSAtomic.h>
 
 int MAX_CACHING_PERIOD = 30;
@@ -288,60 +291,6 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
 - (GCUserProfile*)getUserProfileWithId:(NSString*)userId context:(NSManagedObjectContext*)context {
     if (!userId || userId.length == 0) return nil;
     
-/*    [context performBlockAndWait:^{
-        NSFetchRequest* fetchRequest = [NSFetchRequest fetchRequestWithEntityName:@"GCUserProfile"];
-        fetchRequest.predicate = [NSPredicate predicateWithFormat:@"id == %@", userId];
-        fetchRequest.fetchLimit = 1;
-        
-        NSError* error = nil;
-        GCUserProfile* profile = [[context executeFetchRequest:fetchRequest error:&error] firstObject];
-        
-        if (!profile) {
-            profile = [NSEntityDescription insertNewObjectForEntityForName:@"GCUserProfile"
-                                                    inManagedObjectContext:context];
-            profile.id = userId;
-            
-//            dispatch_async(dispatch_get_main_queue(), ^{
-//                [teachersBeingLoaded addObject:userId];
-//            });
-
-            [[GCDataFetcher main] getUserProfile:userId completion:^(NSArray* item, NSError* error) {
-                if (error) {
-                    NSLog(@"Error loading user profile %@: %@", userId, error);
-                }
-                
-                // because we only loaded one profile there should only be one item.
-                [context performBlock:^{
-                    NSDictionary* paths = GCSchemaFor(kgRPCListPeople);
-                    NSManagedObjectContext* context = [(GCAppDelegate*)[NSApp delegate] managedObjectContext];
-                    
-                    NSArray* item2 = GCArr(GCArr(GCField(item, paths, @"data", nil)).firstObject);
-                    
-                    profile.name = GCStr(GCField(item2, paths, @"fullName", @"data"));
-                    profile.emailAddress = GCStr(GCField(item2, paths, @"email", @"data"));
-                    profile.photoUrl = GCAddHttpProtocolIfMissingToURLString(GCStr(GCField(item2, paths, @"pfp", @"data")));
-                    profile.me = GCNum(GCField(item2, paths, @"me", @"data"));
-                    
-                    NSError *saveError = nil;
-                    if ([context hasChanges]) {
-                        [context save:&saveError];
-                    }
-                    
-//                    dispatch_async(dispatch_get_main_queue(), ^{
-//                        [teachersBeingLoaded removeObject:userId];
-//                        if ([teachersBeingLoaded count] == 0 && teachersLoadedCompletion) {
-//                            NSLog(@"teachersLoadedCompletion ran");
-////                            teachersLoadedCompletion(nil);
-//                        }
-//                    });
-                    [self coursesWereUpdated];
-                }];
-            }];
-        }
-        
-        ret = profile;
-    }];*/
-    
     NSArray* result = [self getUserProfilesWithIds:@[userId] context:context];
     NSAssert(result.count == 1, @"getUserProfilesWithId:context: did not return ONE result when it was required to by getUserProfileWithId:context:");
     
@@ -425,7 +374,6 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     }
     return c;
 }
-
 - (GCAnnouncement*)announcementWithId:(NSString*)announcementId context:(NSManagedObjectContext*)context {
     NSFetchRequest* req = [NSFetchRequest fetchRequestWithEntityName:@"GCAnnouncement"];
     req.predicate = [NSPredicate predicateWithFormat:@"id == %@", announcementId];
@@ -436,6 +384,126 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
         a.id = announcementId;
     }
     return a;
+}
+- (GCAttachment*)attachmentWithId:(NSString*)attachmentId context:(NSManagedObjectContext*)context {
+    NSFetchRequest* req = [NSFetchRequest fetchRequestWithEntityName:@"GCAttachment"];
+    req.predicate = [NSPredicate predicateWithFormat:@"id == %@", attachmentId];
+    req.fetchLimit = 1;
+    GCAttachment* a = [[context executeFetchRequest:req error:NULL] firstObject];
+    if (!a) {
+        a = [NSEntityDescription insertNewObjectForEntityForName:@"GCAttachment" inManagedObjectContext:context];
+        a.id = attachmentId;
+    }
+    return a;
+}
+
+- (void)asyncAttachmentsWithPosts:(NSArray*)arr context:(NSManagedObjectContext*)context {
+    OSAtomicIncrement32(&userProfilesBeingLoaded);
+    [[GCDataFetcher main] listAllAttachmentsToPosts:arr completion:^(NSArray* data, NSError* err) {
+        void(^finish)() = ^{
+            if (OSAtomicDecrement32(&userProfilesBeingLoaded) == 0) {
+                NSLog(@"attachments: userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
+                for (void(^func)(void) in userProfilesLoadedCompletion) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        func();
+                    });
+                }
+                [userProfilesLoadedCompletion removeAllObjects];
+            }
+        };
+        
+        if (err) {
+            finish();
+            NSLog(@"failed to load attachments for posts: %@", err);
+            return;
+        }
+        
+        for (int i = 0; i < data.count; i++) {
+            NSArray* subitem = data[i];
+            if (![subitem[0] isEqualToString:@"wrb.fr"]) continue;
+            GCPost* post = arr[[data[i][6] integerValue]];
+            [context performBlockAndWait:^{
+                NSDictionary *paths = GCSchemaFor(kgRPCListAttachmentsForPost);
+                NSMutableArray* arr = [[NSMutableArray alloc] init];
+                NSManagedObjectContext* context = importContext;
+                NSArray* items = GCArr(GCField(@[subitem], paths, @"data", nil));
+                for (int i = 0; i < items.count; i++) {
+                    NSArray* item = items[i];
+                    NSString* idStr = GCStr(GCField(item, paths, @"id", @"data"));
+                    if (idStr == nil) {
+                        NSLog(@"WARNING: while loading attachments, got something that doesn't have an id");
+                        NSLog(@"Attachment: %@", item);
+                        continue;
+                    }
+                    
+                    NSString* (^repSize)(NSString*) = ^NSString*(NSString* input) {
+                        return [input stringByReplacingOccurrencesOfString:@"{size}" withString:@"s720"];
+                    };
+                    
+                    GCAttachment* attachment = [self attachmentWithId:idStr context:context];
+                    attachment.name = GCStr(GCField(item, paths, @"name", @"data"));
+                    attachment.driveId = GCStr(GCField(item, paths, @"driveId", @"data"));
+                    attachment.materialType = GCNum(GCField(item, paths, @"materialType", @"data"));
+                    attachment.mimeType = GCStr(GCField(item, paths, @"mimeType", @"data"));
+                    attachment.displayIcon = repSize(GCStr(GCField(item, paths, @"displayIcon", @"data")));
+                    attachment.link = GCStr(GCField(item, paths, @"link", @"data"));
+                    attachment.status = GCNum(GCField(item, paths, @"status", @"data"));
+                    attachment.driveFileName = GCStr(GCField(item, paths, @"driveFileName", @"data"));
+                    attachment.driveFileThumbnail = repSize(GCStr(GCField(item, paths, @"driveFileThumbnail", @"data")));
+                    attachment.driveFileLink = GCStr(GCField(item, paths, @"driveFileLink", @"data"));
+                    attachment.driveFileViewerUploadLink = GCStr(GCField(item, paths, @"driveFileViewerUpload", @"data"));
+                    attachment.driveShareMode = GCNum(GCField(item, paths, @"driveShareMode", @"data"));
+                    attachment.driveInAppEditorLink = GCStr(GCField(item, paths, @"driveInAppPreview", @"data"));
+                    attachment.displayType = GCNum(GCField(item, paths, @"displayType", @"data"));
+                    
+                    // these are apparently temporary images and expire...
+                    dispatch_async(self->networkQueue, ^{
+                        [GCImageCache loadImageFromURL:[NSURL URLWithString:attachment.displayIcon] completion:^(NSImage* _, NSError* __){}];
+                        [GCImageCache loadImageFromURL:[NSURL URLWithString:attachment.driveFileThumbnail] completion:^(NSImage* _, NSError* __){}];
+                    });
+                    
+                    [attachment addPostObject:post];
+                    attachment.course = [self courseWithId:[(id)post course].id context:context];
+                    
+                    [arr addObject:attachment];
+                }
+                
+                NSSet* returnedIds = [NSSet setWithArray:[arr valueForKey:@"id"]];
+                NSFetchRequest* stale = [NSFetchRequest fetchRequestWithEntityName:@"GCAttachment"];
+                stale.predicate = [NSPredicate predicateWithFormat:@"ANY post.id == %@ AND NOT (id IN %@)", post.id, returnedIds];
+                for (GCCourse* old in [context executeFetchRequest:stale error:NULL]) {
+                    [context deleteObject:old];
+                }
+                
+                NSError *saveError = nil;
+                if ([context hasChanges]) {
+                    [context save:&saveError];
+                }
+                [self pushImportToDisk];
+            }];
+        }
+        finish();
+    }];
+}
+
+// we reuse this logic for every item with a post shape anyway.
+- (void)parseValuesForPost:(GCPost*)item shape:(NSArray*)post paths:(NSDictionary*)paths context:(NSManagedObjectContext*)context {
+    item.createTime = GCDateFromMs(GCNum(GCShapeField(post, paths, @"createTime", @"post")));
+    item.updateTime = GCDateFromMs(GCNum(GCShapeField(post, paths, @"updateTime", @"post")));
+    item.editTime   = GCDateFromMs(GCNum(GCShapeField(post, paths, @"editedTime", @"post")));
+    item.title      = GCStr(GCShapeField(post, paths, @"title", @"post"));
+    item.publishedStatus
+                    = GCNum(GCShapeField(post, paths, @"publishedStatus", @"post"));
+    item.publishTime= GCDateFromMs(GCNum(GCShapeField(post, paths, @"publishedTime", @"post")));
+    item.sortingTime= GCDateFromMs(GCNum(GCShapeField(post, paths, @"sortingTime", @"post")));
+    item.integrationName
+                    = GCStr(GCShapeField(post, paths, @"integrationName", @"post"));
+    item.apiId      = GCStr(GCShapeField(post, paths, @"apiId", @"post"));
+    item.topicId    = GCStr(GCShapeField(post, paths, @"topicId", @"post"));
+    item.isTargeted = GCNum(GCShapeField(post, paths, @"isTargeted", @"post"));
+    item.orderToken = GCStr(GCShapeField(post, paths, @"orderToken", @"post"));
+    item.plainText  = GCStr(GCShapeField(post, paths, @"plainText", @"post"));
+    item.richText   = GCStr(GCShapeField(post, paths, @"richText", @"post"));
 }
 
 - (void)updateCourses {
@@ -613,16 +681,9 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                 };
                 
                 GCAnnouncement* announcement = [self announcementWithId:announcementId context:context];
-                
                 announcement.id         = announcementId;
                 announcement.course     = [self courseWithId:GCStr(GCShapeField(post, paths, @"courseId", @"post")) context:context];
-                announcement.createTime = GCDateFromMs(GCNum(GCShapeField(post, paths, @"createTime", @"post")));
-                announcement.updateTime = GCDateFromMs(GCNum(GCShapeField(post, paths, @"updateTime", @"post")));
-                announcement.editTime   = GCDateFromMs(GCNum(GCShapeField(post, paths, @"editedTime", @"post")));
-                announcement.title      = GCStr(GCShapeField(post, paths, @"title", @"post"));
-                announcement.publishedStatus
-                                        = GCNum(GCShapeField(post, paths, @"publishedStatus", @"post"));
-                
+                [self parseValuesForPost:announcement shape:post paths:paths context:context];
                 NSString* publisher     = GCStr(GCShapeField(post, paths, @"publisherId", @"post"));
                 if (!publisher)publisher= GCStr(GCShapeField(post, paths, @"authorId", @"post"));
                 id val;
@@ -634,18 +695,6 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                     [userProfileLoaded setObject:val forKey:publisher];
                     announcement.author     = val;
                 }
-                announcement.publishTime= GCDateFromMs(GCNum(GCShapeField(post, paths, @"publishedTime", @"post")));
-                announcement.sortingTime= GCDateFromMs(GCNum(GCShapeField(post, paths, @"sortingTime", @"post")));
-                announcement.integrationName
-                                        = GCStr(GCShapeField(post, paths, @"integrationName", @"post"));
-                announcement.apiId      = GCStr(GCShapeField(post, paths, @"apiId", @"post"));
-                announcement.topicId    = GCStr(GCShapeField(post, paths, @"topicId", @"post"));
-                announcement.isTargeted = GCNum(GCShapeField(post, paths, @"isTargeted", @"post"));
-                announcement.orderToken = GCStr(GCShapeField(post, paths, @"orderToken", @"post"));
-                announcement.plainText  = GCStr(GCShapeField(post, paths, @"plainText", @"post"));
-                
-                announcement.richText   = GCStr(GCShapeField(post, paths, @"richText", @"post"));
-                
                 [arr addObject:announcement];
             }
             
@@ -655,6 +704,8 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
             for (GCCourse* old in [context executeFetchRequest:stale error:NULL]) {
                 [context deleteObject:old];
             }
+            
+            [self asyncAttachmentsWithPosts:arr context:context];
             
             NSError *saveError = nil;
             if ([context hasChanges]) {
@@ -682,22 +733,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                 }];
             }
             NSLog(@"userProfilesBeingLoaded after: %d", userProfilesBeingLoaded);
-            
-            // stupid ahh code wwon't allow this to be weak...
-            
-            //            teachersLoadedCompletion = ^(NSError* error) {
-            //                NSLog(@"loading teachersLoadedCompletion");
-            //                if (error) {
-            //                    NSLog(@"an error occurred to teachersLoadedCompletion: %@", error);
-            //                }
-            //                dispatch_async(dispatch_get_main_queue(), ^{
-            //                    ; // Triggers KVO
-            //                    [[NSNotificationCenter defaultCenter] postNotificationName:kGCNCClassesUpdated object:nil];
-            //                });
-            ////                weakSelf->teachersLoadedCompletion = nil;
-            //            };
-            //        if ([teachersBeingLoaded count] == 0)
-            //            teachersLoadedCompletion(saveError);
+
             NSLog(@"loaded self.announcements[%@]", courseId);
         }];
         

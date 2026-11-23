@@ -8,13 +8,27 @@
 
 #import "GCAnnouncementInfoWindowController.h"
 #import "GCImageCache.h"
+#import "Models.h"
 #import "GCUserProfile.h"
 
 @interface GCAnnouncementInfoWindowController ()
 
 @end
 
-@implementation GCClipView
+@implementation GCTallHeaderView
+- (void)setFrameSize:(NSSize)newSize {
+//    newSize.height = 32;
+    [super setFrameSize:newSize];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    [[NSColor colorWithCalibratedWhite:0.94 alpha:1.0] setFill];
+    NSRectFill(dirtyRect);
+    [super drawRect:dirtyRect];
+}
+@end
+
+@implementation GCFlipView
 - (BOOL)isFlipped { return YES; }
 @end
 
@@ -45,6 +59,10 @@
 //            self.pfp.image = img;
 //        }
 //    }];
+//    NSRect frame = self.attachmentsTableView.headerView.frame;
+//    frame.size.height = 26;
+//    self.attachmentsTableView.headerView.frame = frame;
+//    [[self attachmentsTableView] tile];
 }
 
 // what is ts
@@ -81,5 +99,18 @@
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
+
+- (IBAction)linkButtonClicked:(NSButton *)sender {
+    NSLog(@"linkButtonClicked:%@", sender);
+    NSView* view = sender.superview;
+    while (view && ![view isKindOfClass:[NSTableCellView class]]) {
+        view = view.superview;
+    }
+    
+    NSTableCellView* cellView = (NSTableCellView *)view;
+    NSURL* url = [NSURL URLWithString:[cellView.objectValue link]];
+    NSLog(@"linkButtonClicked -> url:%@", url);
+    [[NSWorkspace sharedWorkspace] openURL:url];
+}
 
 @end

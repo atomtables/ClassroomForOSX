@@ -174,6 +174,32 @@ static NSDictionary* GCSchemaFor(NSString* constant) {
                      @"dueBlock.shouldAllowLateSubmissions": @[@18],
                      };
 
+    } else if ([constant isEqualToString:kgRPCListAttachmentsForPost]) {
+        return @{
+                 @"item": @[@0],
+                 @"data": @[@0, @2, @1],
+                 @"name": @[@0, @2, @1, @"*", @0, @0],
+                 @"driveId": @[@0, @2, @1, @"*", @0, @2],
+                 @"materialType": @[@0, @2, @1, @"*", @0, @3],
+                 @"mimeType": @[@0, @2, @1, @"*", @0, @4],
+                 @"displayIcon": @[@0, @2, @1, @"*", @0, @5],
+                 @"link": @[@0, @2, @1, @"*", @0, @6],
+                 @"status": @[@0, @2, @1, @"*", @0, @10],
+                 @"driveFile": @[@0, @2, @1, @"*", @0, @14],
+                 @"driveFileItem": @[@0, @2, @1, @"*", @0, @14, @0],
+                 @"driveFileName": @[@0, @2, @1, @"*", @0, @14, @0, @0],
+                 @"driveFileThumbnail": @[@0, @2, @1, @"*", @0, @14, @0, @1],
+                 @"driveFileLink": @[@0, @2, @1, @"*", @0, @14, @0, @2],
+                 @"driveFileViewerUpload": @[@0, @2, @1, @"*", @0, @14, @0, @3],
+                 @"driveShareMode": @[@0, @2, @1, @"*", @0, @14, @1],
+                 @"driveInAppPreview": @[@0, @2, @1, @"*", @0, @14, @6],
+                 @"id": @[@0, @2, @1, @"*", @0, @17],
+                 @"displayType": @[@0, @2, @1, @"*", @0, @20],
+                 @"postId": @[@0, @2, @1, @"*", @2, @0, @0],
+                 @"course": @[@0, @2, @1, @"*", @2, @0, @1],
+                 @"courseId": @[@0, @2, @1, @"*", @2, @0, @1, @0],
+                 @"id2": @[@0, @2, @1, @"*", @2, @1],
+                 };
     }
     return nil;
 }

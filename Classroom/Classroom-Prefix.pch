@@ -15,4 +15,8 @@
     @interface NSURLComponents (QueryParams)
         - (NSDictionary *)queryParams;
     @end
+
+    @interface NSString (Format)
+        - (NSString *)formatWith:(id)firstArg, ...;
+    @end
 #endif

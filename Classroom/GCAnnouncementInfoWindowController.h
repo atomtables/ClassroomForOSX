@@ -9,7 +9,10 @@
 #import <Cocoa/Cocoa.h>
 #import "GCAnnouncement.h"
 
-@interface GCClipView: NSClipView
+@interface GCTallHeaderView : NSTableHeaderView
+@end
+
+@interface GCFlipView: NSView
 @end
 
 @interface GCAnnouncementInfoWindowController : NSWindowController
@@ -18,6 +21,7 @@
 @property (nonatomic) GCAnnouncement* announcement;
 @property (unsafe_unretained) IBOutlet NSTextView* textView;
 @property (weak) IBOutlet NSImageView* pfp;
-
+@property (weak) IBOutlet NSTableView* attachmentsTableView;
+@property (weak) IBOutlet NSScrollView* attachmentsScrollView;
 
 @end
