@@ -9,12 +9,6 @@
 #import <Cocoa/Cocoa.h>
 #import "GCAnnouncement.h"
 
-@interface GCTallHeaderView : NSTableHeaderView
-@end
-
-@interface GCFlipView: NSView
-@end
-
 @interface GCAnnouncementInfoWindowController : NSWindowController
 
 - (id)initWithAnnouncement:(GCAnnouncement *)announcement;
@@ -22,6 +16,12 @@
 @property (unsafe_unretained) IBOutlet NSTextView* textView;
 @property (weak) IBOutlet NSImageView* pfp;
 @property (weak) IBOutlet NSTableView* attachmentsTableView;
+@property (weak) IBOutlet NSTableView* commentsTableView;
 @property (weak) IBOutlet NSScrollView* attachmentsScrollView;
+@property (nonatomic) IBOutlet NSArrayController* commentsController;
+@property (weak) IBOutlet NSDrawer* attachmentsDrawer;
+@property (weak) IBOutlet NSDrawer* commentsDrawer;
+
+@property (readonly) NSArray* commentSortDescriptors;
 
 @end

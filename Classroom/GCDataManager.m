@@ -14,6 +14,7 @@
 #import "GCAnnouncement.h"
 #import "GCInnerSchemas.h"
 #import "GCConstants.h"
+#import "GCComment.h"
 #import "Models.h"
 #import "GCImageCache.h"
 #import "GCAttachment.h"
@@ -179,6 +180,10 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     NSMutableArray* userProfilesLoadedCompletion;
     
     NSManagedObjectContext* importContext;
+    
+    NSMutableSet* userProfilesToBeLoaded;
+    NSTimer* loadingProfiles;
+    uint8_t pushPending;
 }
 
 + (instancetype)shared {
@@ -196,6 +201,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     self.announcements = [[NSMutableDictionary alloc] init];
     networkQueue = dispatch_queue_create("dev.atomtables.Classroom.network-queue", DISPATCH_QUEUE_CONCURRENT);
     announcementsInFlight = [[NSMutableSet alloc] init];
+    userProfilesToBeLoaded = [NSMutableSet set];
     
     importContext = [[NSManagedObjectContext alloc] initWithConcurrencyType:NSPrivateQueueConcurrencyType];
     importContext.parentContext = [(GCAppDelegate*)[NSApp delegate] managedObjectContext];
@@ -217,11 +223,13 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
 
 // call on importContext's queue, after saving it
 - (void)pushImportToDisk {
-    NSManagedObjectContext* main = [(GCAppDelegate*)[NSApp delegate] managedObjectContext];
-    [main performBlock:^{
-        NSError* e = nil;
+    if (OSAtomicTestAndSet(0, &pushPending)) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 0.25 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        OSAtomicTestAndClear(0, &pushPending);
+        NSManagedObjectContext *main = [(GCAppDelegate*)[NSApp delegate] managedObjectContext];
+        NSError *e = nil;
         if ([main hasChanges] && ![main save:&e]) NSLog(@"main save failed: %@", e);
-    }];
+    });
 }
 
 - (void)addObserver:(NSObject *)observer forKeyPath:(NSString *)keyPath
@@ -324,14 +332,48 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     }];
     
     if (toLoad.count) {
-        OSAtomicAdd32((int)toLoad.count, &userProfilesBeingLoaded);
-        [[GCDataFetcher main] getUserProfiles:toLoad completion:^(NSArray* response, NSError* error) {
+        BOOL flushNow;
+        @synchronized (userProfilesToBeLoaded) {
+            NSUInteger before = userProfilesToBeLoaded.count;
+            [userProfilesToBeLoaded addObjectsFromArray:toLoad];
+            OSAtomicAdd32((int32_t)(userProfilesToBeLoaded.count - before), &userProfilesBeingLoaded);
+            flushNow = userProfilesToBeLoaded.count >= 256;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [loadingProfiles invalidate];
+            if (flushNow) { [loadingProfiles invalidate]; loadingProfiles = nil; [self actuallyLoadTheUserProfilesInsteadOfOverloadingTheBloodyAPI]; }
+            else if (![loadingProfiles isValid]) loadingProfiles = [NSTimer scheduledTimerWithTimeInterval:1 target:self
+                                                                  selector:@selector(actuallyLoadTheUserProfilesInsteadOfOverloadingTheBloodyAPI)
+                                                                  userInfo:nil repeats:NO];
+        });
+    }
+    
+    return ret;
+}
+
+- (void)actuallyLoadTheUserProfilesInsteadOfOverloadingTheBloodyAPI {
+    loadingProfiles = nil;
+    NSArray *load;
+    @synchronized (userProfilesToBeLoaded) {
+        load = [userProfilesToBeLoaded allObjects];
+        [userProfilesToBeLoaded removeAllObjects];
+    }
+    for (int i = 0; i < load.count; i += 256) {
+        NSLog(@"loading the profiles ACTUALLY %ld to do (item %d)", load.count-i, i/256);
+        int end = MIN(256, load.count - i);
+        [[GCDataFetcher main] getUserProfiles:[load subarrayWithRange:NSMakeRange(i, end)] completion:^(NSArray* response, NSError* error) {
             if (error || !response) {
-                NSLog(@"loading %lu user profiles failed: %@", (unsigned long)toLoad.count, error);
+                NSLog(@"loading %lu user profiles failed: %@", (unsigned long)load.count, error);
+                OSAtomicAdd32((int)-end, &userProfilesBeingLoaded);
                 return;
             }
             NSDictionary* paths = GCSchemaFor(kgRPCListPeople);
-            [context performBlock:^{
+            NSMutableDictionary* byId = [NSMutableDictionary dictionary];
+            [importContext performBlock:^{
+                NSFetchRequest* fr = [NSFetchRequest fetchRequestWithEntityName:@"GCUserProfile"];
+                fr.predicate = [NSPredicate predicateWithFormat:@"id IN %@", load];
+                for (GCUserProfile* p in [importContext executeFetchRequest:fr error:NULL]) byId[p.id] = p;
+                
                 for (NSArray* item in GCArr(GCField(response, paths, @"data", nil))) {
                     NSString* uid = GCStr(GCField(item, paths, @"str", @"data"));
                     GCUserProfile* p = uid ? byId[uid] : nil;
@@ -343,23 +385,24 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                     p.me = GCNum(GCField(item, paths, @"me", @"data"));
                 }
                 NSError* saveError = nil;
-                if ([context hasChanges] && ![context save:&saveError]) NSLog(@"saving profiles failed: %@", saveError);
+                if ([importContext hasChanges] && ![importContext save:&saveError]) NSLog(@"saving profiles failed: %@", saveError);
                 [self pushImportToDisk];
                 
-                if (OSAtomicAdd32((int)-toLoad.count, &userProfilesBeingLoaded) == 0) {
+                if (OSAtomicAdd32((int)-end, &userProfilesBeingLoaded) == 0) {
                     NSLog(@"userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
-                    for (void(^func)(void) in userProfilesLoadedCompletion) {
-                        dispatch_async(dispatch_get_main_queue(), ^{
-                            func();
-                        });
+                    NSArray *handlers;
+                    @synchronized (userProfilesLoadedCompletion) {
+                        handlers = [userProfilesLoadedCompletion copy];
+                        [userProfilesLoadedCompletion removeAllObjects];
                     }
-                    [userProfilesLoadedCompletion removeAllObjects];
+                    for (void(^func)(void) in handlers) dispatch_async(dispatch_get_main_queue(), func);
+                } else {
+                    NSLog(@"waiting for userProfilesBeingLoaded (which is at %d)", userProfilesBeingLoaded);
                 }
+                NSLog(@"finished item %d", i/256);
             }];
         }];
     }
-    
-    return ret;
 }
 
 - (GCCourse*)courseWithId:(NSString *)courseId context:(NSManagedObjectContext *)context {
@@ -373,6 +416,17 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
         return newCourse;
     }
     return c;
+}
+- (GCPost*)postWithId:(NSString*)announcementId context:(NSManagedObjectContext*)context {
+    NSFetchRequest* req = [NSFetchRequest fetchRequestWithEntityName:@"GCPost"];
+    req.predicate = [NSPredicate predicateWithFormat:@"id == %@", announcementId];
+    req.fetchLimit = 1;
+    GCPost* a = [[context executeFetchRequest:req error:NULL] firstObject];
+    if (!a) {
+        a = [NSEntityDescription insertNewObjectForEntityForName:@"GCPost" inManagedObjectContext:context];
+        a.id = announcementId;
+    }
+    return a;
 }
 - (GCAnnouncement*)announcementWithId:(NSString*)announcementId context:(NSManagedObjectContext*)context {
     NSFetchRequest* req = [NSFetchRequest fetchRequestWithEntityName:@"GCAnnouncement"];
@@ -396,35 +450,51 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
     }
     return a;
 }
+- (GCComment*)commentWithId:(NSString*)commentId context:(NSManagedObjectContext*)context {
+    NSFetchRequest* req = [NSFetchRequest fetchRequestWithEntityName:@"GCComment"];
+    req.predicate = [NSPredicate predicateWithFormat:@"id == %@", commentId];
+    req.fetchLimit = 1;
+    GCComment* a = [[context executeFetchRequest:req error:NULL] firstObject];
+    if (!a) {
+        a = [NSEntityDescription insertNewObjectForEntityForName:@"GCComment" inManagedObjectContext:context];
+        a.id = commentId;
+    }
+    return a;
+}
 
-- (void)asyncAttachmentsWithPosts:(NSArray*)arr context:(NSManagedObjectContext*)context {
-    OSAtomicIncrement32(&userProfilesBeingLoaded);
-    [[GCDataFetcher main] listAllAttachmentsToPosts:arr completion:^(NSArray* data, NSError* err) {
+- (void)asyncAttachmentsWithPosts:(NSArray*)posts {
+    if ([posts count] == 0) return;
+//    OSAtomicIncrement32(&userProfilesBeingLoaded);
+    [[GCDataFetcher main] listAllAttachmentsToPosts:posts completion:^(NSArray* data, NSError* err) {
         void(^finish)() = ^{
-            if (OSAtomicDecrement32(&userProfilesBeingLoaded) == 0) {
-                NSLog(@"attachments: userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
-                for (void(^func)(void) in userProfilesLoadedCompletion) {
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        func();
-                    });
-                }
-                [userProfilesLoadedCompletion removeAllObjects];
-            }
+//            if (OSAtomicDecrement32(&userProfilesBeingLoaded) == 0) {
+//                NSLog(@"attachments: userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
+//                NSArray *handlers;
+//                @synchronized (userProfilesLoadedCompletion) {
+//                    handlers = [userProfilesLoadedCompletion copy];
+//                    [userProfilesLoadedCompletion removeAllObjects];
+//                }
+//                for (void(^func)(void) in handlers) dispatch_async(dispatch_get_main_queue(), func);
+//            }
         };
         
         if (err) {
             finish();
             NSLog(@"failed to load attachments for posts: %@", err);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSAlert alertWithError:err] beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:nil];
+            });
             return;
         }
-        
-        for (int i = 0; i < data.count; i++) {
-            NSArray* subitem = data[i];
-            if (![subitem[0] isEqualToString:@"wrb.fr"]) continue;
-            GCPost* post = arr[[data[i][6] integerValue]];
-            [context performBlockAndWait:^{
+        [importContext performBlock:^{
+            for (int i = 0; i < data.count; i++) {
+                NSArray* subitem = data[i];
+                if (![subitem[0] isEqualToString:@"wrb.fr"]) continue;
+                GCPost* post = posts[[data[i][6] integerValue]];
+                GCCourse* course = [(id)post course];
+                
                 NSDictionary *paths = GCSchemaFor(kgRPCListAttachmentsForPost);
-                NSMutableArray* arr = [[NSMutableArray alloc] init];
+                NSMutableArray* arr2 = [[NSMutableArray alloc] init];
                 NSManagedObjectContext* context = importContext;
                 NSArray* items = GCArr(GCField(@[subitem], paths, @"data", nil));
                 for (int i = 0; i < items.count; i++) {
@@ -457,31 +527,122 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                     attachment.displayType = GCNum(GCField(item, paths, @"displayType", @"data"));
                     
                     // these are apparently temporary images and expire...
+                    NSString* icon  = attachment.displayIcon;
+                    NSString* thumb = attachment.driveFileThumbnail;
                     dispatch_async(self->networkQueue, ^{
-                        [GCImageCache loadImageFromURL:[NSURL URLWithString:attachment.displayIcon] completion:^(NSImage* _, NSError* __){}];
-                        [GCImageCache loadImageFromURL:[NSURL URLWithString:attachment.driveFileThumbnail] completion:^(NSImage* _, NSError* __){}];
+                        if (icon)  [GCImageCache loadImageFromURL:[NSURL URLWithString:icon]  completion:^(NSImage* _, NSError* __){}];
+                        if (thumb) [GCImageCache loadImageFromURL:[NSURL URLWithString:thumb] completion:^(NSImage* _, NSError* __){}];
                     });
                     
                     [attachment addPostObject:post];
-                    attachment.course = [self courseWithId:[(id)post course].id context:context];
+                    attachment.course = course;
                     
-                    [arr addObject:attachment];
+                    [arr2 addObject:attachment];
                 }
                 
-                NSSet* returnedIds = [NSSet setWithArray:[arr valueForKey:@"id"]];
+                NSSet* returnedIds = [NSSet setWithArray:[arr2 valueForKey:@"id"]];
                 NSFetchRequest* stale = [NSFetchRequest fetchRequestWithEntityName:@"GCAttachment"];
                 stale.predicate = [NSPredicate predicateWithFormat:@"ANY post.id == %@ AND NOT (id IN %@)", post.id, returnedIds];
                 for (GCCourse* old in [context executeFetchRequest:stale error:NULL]) {
                     [context deleteObject:old];
                 }
                 
-                NSError *saveError = nil;
-                if ([context hasChanges]) {
-                    [context save:&saveError];
-                }
-                [self pushImportToDisk];
-            }];
+                
+            }
+            NSError *saveError = nil;
+            if ([importContext hasChanges]) {
+                [importContext save:&saveError];
+            }
+            [self pushImportToDisk];
+        }];
+        finish();
+    }];
+}
+- (void)asyncCommentsWithPosts:(NSArray*)arr {
+    if ([arr count] == 0) return;
+//    OSAtomicIncrement32(&userProfilesBeingLoaded);
+    [[GCDataFetcher main] listCommentsToPosts:arr completion:^(NSArray* data, NSError* err) {
+        void(^finish)() = ^{
+//            if (OSAtomicDecrement32(&userProfilesBeingLoaded) == 0) {
+//                NSLog(@"comments: userProfilesBeingLoaded is now zero. %lu handlers to run.", (unsigned long)userProfilesLoadedCompletion.count);
+//                NSArray *handlers;
+//                @synchronized (userProfilesLoadedCompletion) {
+//                    handlers = [userProfilesLoadedCompletion copy];
+//                    [userProfilesLoadedCompletion removeAllObjects];
+//                }
+//                for (void(^func)(void) in handlers) dispatch_async(dispatch_get_main_queue(), func);
+//            }
+        };
+        
+        if (err) {
+            finish();
+            NSLog(@"failed to load comments for posts: %@", err);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSAlert alertWithError:err] beginSheetModalForWindow:[[NSApp delegate] window] completionHandler:nil];
+            });
+            return;
         }
+        [importContext performBlock:^{
+            for (int i = 0; i < data.count; i++) {
+                NSArray* subitem = data[i];
+                if (![subitem[0] isEqualToString:@"wrb.fr"]) continue;
+                GCPost* post = arr[[data[i][6] integerValue]];
+                GCCourse* course = [(id)post course];
+                
+                NSDictionary *paths = GCSchemaFor(kgRPCListCommentsForPost);
+                NSMutableArray* arr = [[NSMutableArray alloc] init];
+                NSArray* items = GCArr(GCField(@[subitem], paths, @"data", nil));
+                NSMutableOrderedSet *authorIds = [NSMutableOrderedSet orderedSet];
+                for (NSArray *it in items) {
+                    NSString *aid = GCStr(GCField(it, paths, @"authorId", @"data"));
+                    if (aid) [authorIds addObject:aid];
+                }
+                NSArray *profs = authorIds.count ? [self getUserProfilesWithIds:authorIds.array context:importContext] : @[];
+                NSDictionary *profById = [NSDictionary dictionaryWithObjects:profs forKeys:[profs valueForKey:@"id"]];
+                for (int i = 0; i < items.count; i++) {
+                    NSArray* item = items[i];
+                    NSString* idStr = GCStr(GCField(item, paths, @"id", @"data"));
+                    if (idStr == nil) {
+                        NSLog(@"WARNING: while loading comments, got something that doesn't have an id");
+                        NSLog(@"Comment: %@", item);
+                        continue;
+                    }
+                    
+                    GCComment* comment = [self commentWithId:idStr context:importContext];
+                    
+                    comment.submissionRef = GCStr(GCField(item, paths, @"submissionRef", @"data"));
+                    comment.type = GCNum(GCField(item, paths, @"type", @"data"));
+                    comment.createTime = GCDateFromMs(GCNum(GCField(item, paths, @"createTime", @"data")));
+                    comment.updateTime = GCDateFromMs(GCNum(GCField(item, paths, @"updateTime", @"data")));
+                    comment.editTime = GCDateFromMs(GCNum(GCField(item, paths, @"editTime", @"data")));
+                    comment.status = GCNum(GCField(item, paths, @"status", @"data"));
+                    comment.visibility = GCNum(GCField(item, paths, @"visibility", @"data"));
+                    comment.apiId = GCStr(GCField(item, paths, @"apiId", @"data"));
+                    comment.plainText = GCStr(GCField(item, paths, @"plainText", @"data"));
+                    comment.richText = GCStr(GCField(item, paths, @"richText", @"data"));
+                    
+                    comment.post = post;
+                    comment.course = course;
+                    comment.author = profById[GCStr(GCField(item, paths, @"authorId", @"data"))];
+                    
+                    [arr addObject:comment];
+                }
+                
+                NSSet* returnedIds = [NSSet setWithArray:[arr valueForKey:@"id"]];
+                NSFetchRequest* stale = [NSFetchRequest fetchRequestWithEntityName:@"GCComment"];
+                stale.predicate = [NSPredicate predicateWithFormat:@"post.id == %@ AND NOT (id IN %@)", post.id, returnedIds];
+                for (GCCourse* old in [importContext executeFetchRequest:stale error:NULL]) {
+                    [importContext deleteObject:old];
+                }
+                
+                
+            }
+            NSError *saveError = nil;
+            if ([importContext hasChanges]) {
+                [importContext save:&saveError];
+            }
+            [self pushImportToDisk];
+        }];
         finish();
     }];
 }
@@ -516,10 +677,10 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
             return;
         }
         
-        [[[NSApp delegate] managedObjectContext] performBlock:^{
+        [importContext performBlock:^{
             NSDictionary *paths = GCSchemaFor(kgRPCListCourses);
             NSMutableArray* arr = [[NSMutableArray alloc] init];
-            NSManagedObjectContext* context = [(GCAppDelegate*)[NSApp delegate] managedObjectContext];
+            NSManagedObjectContext* context = importContext;
             //        NSLog(@"courses: %@", courses);
             //        NSLog(@", courses[0][2][2]: %@", courses[0][2][2]);
             //        NSLog(@" gcfield method: %@", GCArr(GCField(courses, paths, @"courses", nil)));
@@ -705,7 +866,8 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
                 [context deleteObject:old];
             }
             
-            [self asyncAttachmentsWithPosts:arr context:context];
+            [self asyncAttachmentsWithPosts:arr];
+            [self asyncCommentsWithPosts:arr];
             
             NSError *saveError = nil;
             if ([context hasChanges]) {
@@ -757,6 +919,7 @@ static NSDate *GCDateFromMs(NSNumber *ms) {
         }
     });
 }
+
 
 
 @end

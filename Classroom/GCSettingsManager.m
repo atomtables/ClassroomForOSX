@@ -20,4 +20,13 @@
     return sharedInstance;
 }
 
+- (BOOL)isAuthenticated {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"isAuthenticated"];
+}
+- (void)setIsAuthenticated:(BOOL)isAuthenticated {
+    [[NSUserDefaults standardUserDefaults] setBool:isAuthenticated forKey:@"isAuthenticated"];
+}
+
+
+
 @end

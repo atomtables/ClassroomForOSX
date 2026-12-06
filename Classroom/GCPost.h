@@ -2,14 +2,14 @@
 //  GCPost.h
 //  Classroom
 //
-//  Created by Adithiya Venkatakrishnan on 21/11/2026.
+//  Created by Adithiya Venkatakrishnan on 2/12/2026.
 //  Copyright (c) 2026 atomtables. All rights reserved.
 //
 
 #import <Foundation/Foundation.h>
 #import <CoreData/CoreData.h>
 
-@class GCAttachment;
+@class GCAttachment, GCComment;
 
 @interface GCPost : NSManagedObject
 
@@ -29,6 +29,7 @@
 @property (nonatomic, retain) NSString * topicId;
 @property (nonatomic, retain) NSDate * updateTime;
 @property (nonatomic, retain) NSSet *attachments;
+@property (nonatomic, retain) NSSet *comments;
 @end
 
 @interface GCPost (CoreDataGeneratedAccessors)
@@ -37,5 +38,10 @@
 - (void)removeAttachmentsObject:(GCAttachment *)value;
 - (void)addAttachments:(NSSet *)values;
 - (void)removeAttachments:(NSSet *)values;
+
+- (void)addCommentsObject:(GCComment *)value;
+- (void)removeCommentsObject:(GCComment *)value;
+- (void)addComments:(NSSet *)values;
+- (void)removeComments:(NSSet *)values;
 
 @end

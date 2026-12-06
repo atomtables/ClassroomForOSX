@@ -683,7 +683,7 @@
                                 <rect key="frame" x="0.0" y="0.0" width="171" height="480"/>
                                 <autoresizingMask key="autoresizingMask"/>
                                 <subviews>
-                                    <customView verticalCompressionResistancePriority="1000" misplaced="YES" translatesAutoresizingMaskIntoConstraints="NO" id="0L8-s4-gKr">
+                                    <customView verticalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="0L8-s4-gKr">
                                         <subviews>
                                             <progressIndicator horizontalHuggingPriority="750" verticalHuggingPriority="750" maxValue="100" bezeled="NO" indeterminate="YES" controlSize="small" style="spinning" translatesAutoresizingMaskIntoConstraints="NO" id="6rg-l4-ait">
                                                 <rect key="frame" x="147" y="-32" width="16" height="16"/>
@@ -832,8 +832,30 @@
                 <allowedToolbarItems>
                     <toolbarItem implicitItemIdentifier="NSToolbarSpaceItem" id="vm6-2b-ove"/>
                     <toolbarItem implicitItemIdentifier="NSToolbarFlexibleSpaceItem" id="Lye-Ot-8RE"/>
+                    <toolbarItem implicitItemIdentifier="6024CA6B-5ACE-4663-A1A9-4D396C052124" label="Custom View" paletteLabel="Custom View" id="z8b-3S-DGc">
+                        <nil key="toolTip"/>
+                        <size key="minSize" width="67" height="28"/>
+                        <size key="maxSize" width="100" height="28"/>
+                        <segmentedControl key="view" verticalHuggingPriority="750" id="cXX-xW-PO0">
+                            <rect key="frame" x="0.0" y="14" width="67" height="28"/>
+                            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                            <segmentedCell key="cell" borderStyle="border" alignment="left" style="texturedSquare" trackingMode="momentary" id="FUN-tj-OQA">
+                                <font key="font" metaFont="system"/>
+                                <segments>
+                                    <segment image="NSStopProgressTemplate" width="32"/>
+                                    <segment image="NSRefreshTemplate" width="32" tag="1"/>
+                                </segments>
+                            </segmentedCell>
+                            <connections>
+                                <action selector="refresh:" target="QvC-M9-y7g" id="Ukl-7f-opH"/>
+                            </connections>
+                        </segmentedControl>
+                    </toolbarItem>
                 </allowedToolbarItems>
-                <defaultToolbarItems/>
+                <defaultToolbarItems>
+                    <toolbarItem reference="Lye-Ot-8RE"/>
+                    <toolbarItem reference="z8b-3S-DGc"/>
+                </defaultToolbarItems>
             </toolbar>
             <connections>
                 <outlet property="detailContainerView" destination="QmO-uV-VXg" id="9eY-0I-zvB"/>
@@ -847,4 +869,8 @@
             <point key="canvasLocation" x="139" y="137"/>
         </window>
     </objects>
+    <resources>
+        <image name="NSRefreshTemplate" width="10" height="12"/>
+        <image name="NSStopProgressTemplate" width="11" height="11"/>
+    </resources>
 </document>

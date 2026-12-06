@@ -2,7 +2,7 @@
 //  GCAttachment.h
 //  Classroom
 //
-//  Created by Adithiya Venkatakrishnan on 21/11/2026.
+//  Created by Adithiya Venkatakrishnan on 2/12/2026.
 //  Copyright (c) 2026 atomtables. All rights reserved.
 //
 
@@ -13,23 +13,23 @@
 
 @interface GCAttachment : NSManagedObject
 
-@property (nonatomic, retain) NSString * name;
-@property (nonatomic, retain) NSString * driveId;
-@property (nonatomic, retain) NSNumber * materialType;
-@property (nonatomic, retain) NSString * mimeType;
 @property (nonatomic, retain) NSString * displayIcon;
-@property (nonatomic, retain) NSString * link;
-@property (nonatomic, retain) NSNumber * status;
-@property (nonatomic, retain) NSString * id;
+@property (nonatomic, retain) NSNumber * displayType;
+@property (nonatomic, retain) NSString * driveFileLink;
 @property (nonatomic, retain) NSString * driveFileName;
 @property (nonatomic, retain) NSString * driveFileThumbnail;
-@property (nonatomic, retain) NSString * driveFileLink;
 @property (nonatomic, retain) NSString * driveFileViewerUploadLink;
-@property (nonatomic, retain) NSNumber * driveShareMode;
+@property (nonatomic, retain) NSString * driveId;
 @property (nonatomic, retain) NSString * driveInAppEditorLink;
-@property (nonatomic, retain) NSNumber * displayType;
-@property (nonatomic, retain) NSSet *post;
+@property (nonatomic, retain) NSNumber * driveShareMode;
+@property (nonatomic, retain) NSString * id;
+@property (nonatomic, retain) NSString * link;
+@property (nonatomic, retain) NSNumber * materialType;
+@property (nonatomic, retain) NSString * mimeType;
+@property (nonatomic, retain) NSString * name;
+@property (nonatomic, retain) NSNumber * status;
 @property (nonatomic, retain) GCCourse *course;
+@property (nonatomic, retain) NSSet *post;
 @end
 
 @interface GCAttachment (CoreDataGeneratedAccessors)

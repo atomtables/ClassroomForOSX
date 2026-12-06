@@ -12,5 +12,6 @@
 - (id)editedDate;
 - (NSAttributedString*)attributedString;
 - (BOOL)hasAttachments;
-- (NSString*)attachmentCountString
+- (NSString*)attachmentCountString;
+- (NSString*)commentCountString;
 @end

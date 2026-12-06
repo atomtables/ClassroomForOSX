@@ -25,6 +25,7 @@
 #define kgRPCListPeople @"UG41I"
 #define kgRPCListStreamForClass @"pONvgf"
 #define kgRPCListAttachmentsForPost @"t51ITc"
+#define kgRPCListCommentsForPost @"sLc6hf"
 
 #pragma mark - NotificationCenter
 

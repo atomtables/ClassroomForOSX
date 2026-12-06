@@ -13,3 +13,7 @@
 @property (nonatomic, copy) NSString* imageUrl;
 
 @end
+
+@interface GCCachedFillImageView : GCCachedImageView
+
+@end

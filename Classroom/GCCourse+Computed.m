@@ -18,4 +18,12 @@
     return [self.teacher array];
 }
 
++ (NSSet *)keyPathsForValuesAffectingPrimaryTeacher {
+    return [NSSet setWithObject:@"teacher"];
+}
+
+- (NSArray *)primaryTeacher {
+    return [self.teacher firstObject];
+}
+
 @end

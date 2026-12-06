@@ -10,12 +10,12 @@
 
 @interface GCHomeViewController : NSViewController <NSTableViewDataSource, NSTableViewDelegate>
 
-@property (weak) IBOutlet NSTableView* table;
+@property (weak) id parent;
+@property (weak) IBOutlet NSBox* box;
 
 @end
 
 @interface GCCourseTableCellView: NSTableCellView
 
-@property (weak) IBOutlet NSTextField* information;
 
 @end

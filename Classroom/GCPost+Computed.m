@@ -51,4 +51,12 @@
     return [@"Attachments (%@)" formatWith:@(self.attachments.count)];
 }
 
++ (NSSet*)keyPathsForValuesAffectingCommentCountString {
+    return [NSSet setWithObjects:@"comments", nil];
+}
+
+- (NSString*)commentCountString {
+    return [@"Public Comments (%@)" formatWith:@(self.comments.count)];
+}
+
 @end

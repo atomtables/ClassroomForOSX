@@ -2,7 +2,7 @@
 //  GCAttachment.m
 //  Classroom
 //
-//  Created by Adithiya Venkatakrishnan on 21/11/2026.
+//  Created by Adithiya Venkatakrishnan on 2/12/2026.
 //  Copyright (c) 2026 atomtables. All rights reserved.
 //
 
@@ -13,22 +13,22 @@
 
 @implementation GCAttachment
 
-@dynamic name;
-@dynamic driveId;
-@dynamic materialType;
-@dynamic mimeType;
 @dynamic displayIcon;
-@dynamic link;
-@dynamic status;
-@dynamic id;
+@dynamic displayType;
+@dynamic driveFileLink;
 @dynamic driveFileName;
 @dynamic driveFileThumbnail;
-@dynamic driveFileLink;
 @dynamic driveFileViewerUploadLink;
-@dynamic driveShareMode;
+@dynamic driveId;
 @dynamic driveInAppEditorLink;
-@dynamic displayType;
-@dynamic post;
+@dynamic driveShareMode;
+@dynamic id;
+@dynamic link;
+@dynamic materialType;
+@dynamic mimeType;
+@dynamic name;
+@dynamic status;
 @dynamic course;
+@dynamic post;
 
 @end

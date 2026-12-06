@@ -8,11 +8,24 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "GCHomeViewController.h"
+#import "GCProfileViewController.h"
+#import "GCLoginManager.h"
+#import "GCDataManager.h"
+#import "GCCourseViewController.h"
+#import "GCDataFetcher.h"
+
 @interface GCMainWindow : NSWindow <NSOutlineViewDataSource, NSOutlineViewDelegate> {
 }
 
 @property (weak) IBOutlet NSView* detailContainerView;
 @property (weak) IBOutlet NSOutlineView* sidebarOutlineView;
+
+@property (strong) GCHomeViewController* homeViewController;
+@property (strong) GCProfileViewController* profileViewController;
+@property (strong) GCCourseViewController* courseViewController;
+
+@property (strong) NSViewController* currentViewController;
 
 @property (weak) IBOutlet NSView* loadingContainerView;
 @property (weak) IBOutlet NSTextField* loadingTitle;
@@ -30,5 +43,7 @@
 - (void)addLoadingItem:(NSString*)item type:(NSString*)type;
 - (void)removeLoadingItem:(NSString*)item type:(NSString*)type;
 - (void)invalidateCourseViewCourses;
+
+- (void)swapToViewController:(NSViewController *)newViewController;
 
 @end

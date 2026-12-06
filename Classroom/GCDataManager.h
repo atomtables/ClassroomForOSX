@@ -25,6 +25,8 @@ extern id GCExpect(id v, Class cls, const char *fn, int line);
 + (instancetype)shared;
 - (id)init NS_UNAVAILABLE;
 
+- (void)updateCourses;
+- (void)updateAnnouncementsForCourseId:(NSString*)courseId;
 - (void)invalidateAllData;
 
 @end

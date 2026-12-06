@@ -555,6 +555,48 @@
     return YES;
 }
 
+- (BOOL)listCommentsToPost:(NSString*)postId course:(NSString*)courseId completion:(void (^)(NSArray*, NSError*))comp {
+    [(GCMainWindow*)[[NSApp delegate] window] addLoadingItem:[@"comments:%@" formatWith:postId] type:@"comments"];
+    
+    NSError* err;
+    NSArray* reqItem = @[
+                         @[@1000, null, @1, @0],
+                         @[@1,@1,@1,@1,null,null,@[@1],@1,null,@3,@[@1,null,@1]],
+                         @[@[null,null,@[@2,@3]],@[@[/*post id*/postId,@[/*courseid*/courseId]]],null,null,@[@[@2]]]
+                         ];
+    
+    NSString* reqStr = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:reqItem options:0 error:&err] encoding:NSUTF8StringEncoding];
+    NSArray* bodyJSON = @[@[@[kgRPCListCommentsForPost, reqStr, null, @"generic"]]];
+    
+    [self makeBatchExecuteCallTo:kgRPCListCommentsForPost body:bodyJSON comp:^(NSArray* courses, NSError* err) {
+        if (err) NSLog(@"an error occurred listing comments for course %@: %@", courseId, err);
+        else NSLog(@"comments for course %@ have been fetched", courseId);
+        comp(courses, err);
+        [(GCMainWindow*)[[NSApp delegate] window] removeLoadingItem:[@"comments:%@" formatWith:postId] type:@"comments"];
+    }];
+    
+    return YES;
+}
+
+- (BOOL)listCommentsToPosts:(NSArray*)posts completion:(void (^)(NSArray*, NSError*))comp {
+    NSString* token = [@"comments:all:%@:%d:%@" formatWith:[posts.firstObject id], [posts count], [posts.lastObject id]];
+    [(GCMainWindow*)[[NSApp delegate] window] addLoadingItem:token type:@"comments"];
+    
+    NSArray* bodyJSON = @[[@[] mutableCopy]];
+    for (int i = 0; i < posts.count; i++) {
+        [bodyJSON[0] addObject:@[kgRPCListCommentsForPost, [@"[[100,null,1,0],[1,1,1,1,null,null,[1],1,null,3,[1,null,1]],[[null,null,[2,3]],[[%@,[%@]]],null,null,[[2]]]]" formatWith:[posts[i] id], [posts[i] course].id], null, [@(i) stringValue]]];
+    }
+    
+    [self makeBatchExecuteCallTo:kgRPCListCommentsForPost body:bodyJSON comp:^(NSArray* courses, NSError* err) {
+        if (err) NSLog(@"an error occurred listing comments for many posts (token:%@): %@", token, err);
+        NSLog(@"comments for many posts (token %@) have been fetched", token);
+        comp(courses, err);
+        [(GCMainWindow*)[[NSApp delegate] window] removeLoadingItem:token type:@"comments"];
+    }];
+    
+    return YES;
+}
+
 @end
 
 #undef null

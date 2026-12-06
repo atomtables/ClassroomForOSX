@@ -21,9 +21,15 @@
 // https://classroom.googleapis.com/v1/courses
 - (BOOL)listCourses:(void (^)(NSArray* courses, NSError*))comp;
 - (BOOL)listTeachersInCourse:(NSString*)courseId completion:(void (^)(NSArray* teachers, NSError*))comp;
+
+- (BOOL)listAllAnnouncementsInCourse:(NSString *)courseId completion:(void (^)(NSArray *, NSError *))comp;
+
 - (BOOL)listAllAttachmentsToPost:(NSString*)postId course:(NSString*)courseId completion:(void (^)(NSArray*, NSError*))comp;
 - (BOOL)listAllAttachmentsToPosts:(NSArray*)posts completion:(void (^)(NSArray*, NSError*))comp;
-- (BOOL)listAllAnnouncementsInCourse:(NSString *)courseId completion:(void (^)(NSArray *, NSError *))comp;
+
+- (BOOL)listCommentsToPost:(NSString*)postId course:(NSString*)courseId completion:(void (^)(NSArray*, NSError*))comp;
+- (BOOL)listCommentsToPosts:(NSArray*)posts completion:(void (^)(NSArray*, NSError*))comp;
+
 - (BOOL)getUserProfile:(NSString*)userId completion:(void (^)(NSArray* profileData, NSError*))comp;
 - (BOOL)getUserProfiles:(NSArray*)userIds completion:(void (^)(NSArray* profileData, NSError*))comp;
 // - (OSStatus)getCourseGradingPeriodSettingsWithId:(NSString*)idStr withCompletionHandler:(void (^)(NSError*, NSURLResponse*))comp;

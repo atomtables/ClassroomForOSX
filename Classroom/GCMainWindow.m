@@ -12,6 +12,7 @@
 #import "GCLoginManager.h"
 #import "GCDataManager.h"
 #import "GCCourseViewController.h"
+#import "GCDataFetcher.h"
 
 // below functions are all just claude cuz i don't really feel like trying to
 // generate images out of my ahh
@@ -123,11 +124,6 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
 
 @interface GCMainWindow ()
 
-@property (strong) GCHomeViewController* homeViewController;
-@property (strong) GCProfileViewController* profileViewController;
-@property (strong) GCCourseViewController* courseViewController;
-
-@property (strong) NSViewController* currentViewController;
 
 @end
 
@@ -152,6 +148,7 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
         self.activeTypes = [NSCountedSet set];
         
         self.homeViewController = [[GCHomeViewController alloc] initWithNibName:@"GCHomeViewController" bundle:nil];
+        self.homeViewController.parent = self;
         self.profileViewController = [[GCProfileViewController alloc] initWithNibName:@"GCProfileViewController" bundle:nil];
         self.courseViewController = [[GCCourseViewController alloc] initWithNibName:@"GCCourseViewController" bundle:nil];
         
@@ -174,7 +171,8 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
                                     options:(NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew)
                                     context:nil];
         
-        [self.loadingSymbol startAnimation:self];
+        self.loadingSymbol.wantsLayer = YES;
+        [self.loadingSymbol setUsesThreadedAnimation:YES];
         self.loadingContainerView.wantsLayer = YES;
         CALayer *layer = self.loadingContainerView.layer;
         
@@ -188,7 +186,6 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
         
 //        self.sidebarOutlineView.wantsLayer = YES;
 //        self.sidebarOutlineView.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        [self.loadingSymbol startAnimation:self];
     }
     didAwake = true;
 
@@ -381,10 +378,11 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
     loadingPanelActive = show;
     
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        [self.loadingSymbol startAnimation:nil];
         context.duration = 0.2;
         [[self.heightConstraint animator] setConstant:show ? 48 : 0];
     } completionHandler:^{
-        if (!loadingPanelActive) [self.loadingSymbol stopAnimation:self];
+//        if (!loadingPanelActive) [self.loadingSymbol stopAnimation:self];
     }];
 }
 
@@ -431,6 +429,18 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
     }
 }
+
+- (IBAction)refresh:(NSSegmentedControl*)sender {
+    if (sender.selectedSegment == 0) {
+        [[GCDataFetcher main] stopAllLoading];
+    } else {
+        [[GCDataManager shared] updateCourses];
+        if (self.courseViewController && self.courseViewController.course) {
+            [[GCDataManager shared] updateAnnouncementsForCourseId:self.courseViewController.course.id];
+        }
+    }
+}
+
 
 #pragma mark - NSOutlineViewDataSource
 
@@ -519,6 +529,12 @@ NSImage *GCCourseBadgeImage(GCCourse* course, CGFloat size) {
     [self.detailContainerView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[v]|" options:0 metrics:nil views:v]];
     
     self.currentViewController = newViewController;
+}
+
+- (void)openClass:(NSString*)sender {
+    self.courseViewController.course = [courses filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(GCCourse* item, NSDictionary* bindings){return item.id == sender;}]][0];
+    [self.sidebarOutlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:[courses indexOfObjectPassingTest:^BOOL(GCCourse* item, NSUInteger i, BOOL* stop) {if (item.id == sender) return YES; return NO;}]+6] byExtendingSelection:NO];
+    [self swapToViewController:self.courseViewController];
 }
 
 @end

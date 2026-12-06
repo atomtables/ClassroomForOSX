@@ -21,10 +21,18 @@
 		33686F3F2F9BED3A00E7112D /* GCDataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 33686F3E2F9BED3A00E7112D /* GCDataManager.m */; };
 		3378000D308016F5000B3DF5 /* GCSettingsManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 3378000C308016F5000B3DF5 /* GCSettingsManager.m */; };
 		337F0B362F92EF6A00AA3ABF /* GCLoginManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 337F0B352F92EF6A00AA3ABF /* GCLoginManager.m */; };
+		3383405530C0CC420036A180 /* GCMaterial.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383405430C0CC420036A180 /* GCMaterial.m */; };
+		3383405830C0CC420036A180 /* GCCourse.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383405730C0CC420036A180 /* GCCourse.m */; };
+		3383405B30C0CC420036A180 /* GCPost.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383405A30C0CC420036A180 /* GCPost.m */; };
+		3383405E30C0CC430036A180 /* GCUserProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383405D30C0CC430036A180 /* GCUserProfile.m */; };
+		3383406130C0CC430036A180 /* GCAnnouncement.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383406030C0CC430036A180 /* GCAnnouncement.m */; };
+		3383406430C0CC430036A180 /* GCAttachment.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383406330C0CC430036A180 /* GCAttachment.m */; };
+		3383406730C19FE30036A180 /* GCComment.m in Sources */ = {isa = PBXBuildFile; fileRef = 3383406630C19FE30036A180 /* GCComment.m */; };
 		338A9D6E30AAA9A700D7412B /* GCPost+Computed.m in Sources */ = {isa = PBXBuildFile; fileRef = 338A9D6D30AAA9A700D7412B /* GCPost+Computed.m */; };
 		33A8B7AA2F9063630070D933 /* GCHomeViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 33A8B7A82F9063630070D933 /* GCHomeViewController.m */; };
 		33A8B7AB2F9063630070D933 /* GCHomeViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33A8B7A92F9063630070D933 /* GCHomeViewController.xib */; };
 		33A8B7B02F9072840070D933 /* GCDataFetcher.m in Sources */ = {isa = PBXBuildFile; fileRef = 33A8B7AF2F9072840070D933 /* GCDataFetcher.m */; };
+		33A92CE430B5FE79008299BC /* GCGradientView.m in Sources */ = {isa = PBXBuildFile; fileRef = 33A92CE330B5FE79008299BC /* GCGradientView.m */; };
 		33AFE3B22F7B7317006BA041 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 33AFE3B12F7B7317006BA041 /* Cocoa.framework */; };
 		33AFE3BC2F7B7317006BA041 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 33AFE3BA2F7B7317006BA041 /* InfoPlist.strings */; };
 		33AFE3BE2F7B7317006BA041 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 33AFE3BD2F7B7317006BA041 /* main.m */; };
@@ -49,12 +57,6 @@
 		33D6944B30B1164B00976B67 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 33D6944A30B1164B00976B67 /* WebKit.framework */; };
 		33D6944F30B13D9600976B67 /* NSURLComponents+QueryParams.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6944E30B13D9600976B67 /* NSURLComponents+QueryParams.m */; };
 		33D6945230B29BFE00976B67 /* NSString+Format.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6945130B29BFE00976B67 /* NSString+Format.m */; };
-		33D6946730B2ADB400976B67 /* GCAttachment.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6946630B2ADB400976B67 /* GCAttachment.m */; };
-		33D6946A30B2ADB500976B67 /* GCPost.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6946930B2ADB500976B67 /* GCPost.m */; };
-		33D6946D30B2ADB500976B67 /* GCAnnouncement.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6946C30B2ADB500976B67 /* GCAnnouncement.m */; };
-		33D6947030B2ADB600976B67 /* GCUserProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6946F30B2ADB600976B67 /* GCUserProfile.m */; };
-		33D6947330B2ADB600976B67 /* GCMaterial.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6947230B2ADB600976B67 /* GCMaterial.m */; };
-		33D6947630B2ADB600976B67 /* GCCourse.m in Sources */ = {isa = PBXBuildFile; fileRef = 33D6947530B2ADB600976B67 /* GCCourse.m */; };
 		33EE0AF530B0D41D006C89FB /* GCLoginWebViewWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 33EE0AF330B0D41D006C89FB /* GCLoginWebViewWindow.m */; };
 		33EE0AF630B0D41D006C89FB /* GCLoginWebViewWindow.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33EE0AF430B0D41D006C89FB /* GCLoginWebViewWindow.xib */; };
 /* End PBXBuildFile section */
@@ -77,7 +79,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		331A2DFF309CF54B0091FAEE /* GCInnerSchemas.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCInnerSchemas.h; sourceTree = "<group>"; };
 		331A2E04309D8E2B0091FAEE /* NSColor+hex.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSColor+hex.m"; sourceTree = "<group>"; };
 		331A7E5E30831ADB00868B87 /* GCCourseViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCCourseViewController.h; sourceTree = "<group>"; };
 		331A7E5F30831ADB00868B87 /* GCCourseViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCCourseViewController.m; sourceTree = "<group>"; };
@@ -103,6 +104,21 @@
 		3378000C308016F5000B3DF5 /* GCSettingsManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCSettingsManager.m; sourceTree = "<group>"; };
 		337F0B342F92EF6A00AA3ABF /* GCLoginManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCLoginManager.h; sourceTree = "<group>"; };
 		337F0B352F92EF6A00AA3ABF /* GCLoginManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCLoginManager.m; sourceTree = "<group>"; };
+		3383405330C0CC420036A180 /* GCMaterial.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCMaterial.h; sourceTree = "<group>"; };
+		3383405430C0CC420036A180 /* GCMaterial.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCMaterial.m; sourceTree = "<group>"; };
+		3383405630C0CC420036A180 /* GCCourse.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCCourse.h; sourceTree = "<group>"; };
+		3383405730C0CC420036A180 /* GCCourse.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCCourse.m; sourceTree = "<group>"; };
+		3383405930C0CC420036A180 /* GCPost.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCPost.h; sourceTree = "<group>"; };
+		3383405A30C0CC420036A180 /* GCPost.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCPost.m; sourceTree = "<group>"; };
+		3383405C30C0CC430036A180 /* GCUserProfile.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCUserProfile.h; sourceTree = "<group>"; };
+		3383405D30C0CC430036A180 /* GCUserProfile.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCUserProfile.m; sourceTree = "<group>"; };
+		3383405F30C0CC430036A180 /* GCAnnouncement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCAnnouncement.h; sourceTree = "<group>"; };
+		3383406030C0CC430036A180 /* GCAnnouncement.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCAnnouncement.m; sourceTree = "<group>"; };
+		3383406230C0CC430036A180 /* GCAttachment.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCAttachment.h; sourceTree = "<group>"; };
+		3383406330C0CC430036A180 /* GCAttachment.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCAttachment.m; sourceTree = "<group>"; };
+		3383406530C19FE30036A180 /* GCComment.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCComment.h; sourceTree = "<group>"; };
+		3383406630C19FE30036A180 /* GCComment.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCComment.m; sourceTree = "<group>"; };
+		3383406830C1A0100036A180 /* GCInnerSchemas.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCInnerSchemas.h; sourceTree = "<group>"; };
 		338A9D6D30AAA9A700D7412B /* GCPost+Computed.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "GCPost+Computed.m"; sourceTree = "<group>"; };
 		338A9D6F30AAAA0000D7412B /* GCPost+Computed.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "GCPost+Computed.h"; sourceTree = "<group>"; };
 		33A8B7A72F9063630070D933 /* GCHomeViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCHomeViewController.h; sourceTree = "<group>"; };
@@ -111,6 +127,8 @@
 		33A8B7AE2F9072840070D933 /* GCDataFetcher.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCDataFetcher.h; sourceTree = "<group>"; };
 		33A8B7AF2F9072840070D933 /* GCDataFetcher.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCDataFetcher.m; sourceTree = "<group>"; };
 		33A8B7C12F9109FA0070D933 /* Models.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Models.h; sourceTree = "<group>"; };
+		33A92CE230B5FE79008299BC /* GCGradientView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCGradientView.h; sourceTree = "<group>"; };
+		33A92CE330B5FE79008299BC /* GCGradientView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCGradientView.m; sourceTree = "<group>"; };
 		33AFE3AE2F7B7317006BA041 /* Classroom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Classroom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33AFE3B12F7B7317006BA041 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		33AFE3B42F7B7317006BA041 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
@@ -147,18 +165,6 @@
 		33D6944A30B1164B00976B67 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		33D6944E30B13D9600976B67 /* NSURLComponents+QueryParams.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSURLComponents+QueryParams.m"; sourceTree = "<group>"; };
 		33D6945130B29BFE00976B67 /* NSString+Format.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString+Format.m"; sourceTree = "<group>"; };
-		33D6946530B2ADB400976B67 /* GCAttachment.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCAttachment.h; sourceTree = "<group>"; };
-		33D6946630B2ADB400976B67 /* GCAttachment.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCAttachment.m; sourceTree = "<group>"; };
-		33D6946830B2ADB500976B67 /* GCPost.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCPost.h; sourceTree = "<group>"; };
-		33D6946930B2ADB500976B67 /* GCPost.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCPost.m; sourceTree = "<group>"; };
-		33D6946B30B2ADB500976B67 /* GCAnnouncement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCAnnouncement.h; sourceTree = "<group>"; };
-		33D6946C30B2ADB500976B67 /* GCAnnouncement.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCAnnouncement.m; sourceTree = "<group>"; };
-		33D6946E30B2ADB500976B67 /* GCUserProfile.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCUserProfile.h; sourceTree = "<group>"; };
-		33D6946F30B2ADB600976B67 /* GCUserProfile.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCUserProfile.m; sourceTree = "<group>"; };
-		33D6947130B2ADB600976B67 /* GCMaterial.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCMaterial.h; sourceTree = "<group>"; };
-		33D6947230B2ADB600976B67 /* GCMaterial.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCMaterial.m; sourceTree = "<group>"; };
-		33D6947430B2ADB600976B67 /* GCCourse.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCCourse.h; sourceTree = "<group>"; };
-		33D6947530B2ADB600976B67 /* GCCourse.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCCourse.m; sourceTree = "<group>"; };
 		33EE0AF230B0D41D006C89FB /* GCLoginWebViewWindow.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GCLoginWebViewWindow.h; sourceTree = "<group>"; };
 		33EE0AF330B0D41D006C89FB /* GCLoginWebViewWindow.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GCLoginWebViewWindow.m; sourceTree = "<group>"; };
 		33EE0AF430B0D41D006C89FB /* GCLoginWebViewWindow.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = GCLoginWebViewWindow.xib; sourceTree = "<group>"; };
@@ -285,18 +291,20 @@
 		338A9D6B30AAA8E900D7412B /* Computed */ = {
 			isa = PBXGroup;
 			children = (
-				33D6947430B2ADB600976B67 /* GCCourse.h */,
-				33D6947530B2ADB600976B67 /* GCCourse.m */,
-				33D6947130B2ADB600976B67 /* GCMaterial.h */,
-				33D6947230B2ADB600976B67 /* GCMaterial.m */,
-				33D6946E30B2ADB500976B67 /* GCUserProfile.h */,
-				33D6946F30B2ADB600976B67 /* GCUserProfile.m */,
-				33D6946B30B2ADB500976B67 /* GCAnnouncement.h */,
-				33D6946C30B2ADB500976B67 /* GCAnnouncement.m */,
-				33D6946830B2ADB500976B67 /* GCPost.h */,
-				33D6946930B2ADB500976B67 /* GCPost.m */,
-				33D6946530B2ADB400976B67 /* GCAttachment.h */,
-				33D6946630B2ADB400976B67 /* GCAttachment.m */,
+				3383406530C19FE30036A180 /* GCComment.h */,
+				3383406630C19FE30036A180 /* GCComment.m */,
+				3383406230C0CC430036A180 /* GCAttachment.h */,
+				3383406330C0CC430036A180 /* GCAttachment.m */,
+				3383405F30C0CC430036A180 /* GCAnnouncement.h */,
+				3383406030C0CC430036A180 /* GCAnnouncement.m */,
+				3383405C30C0CC430036A180 /* GCUserProfile.h */,
+				3383405D30C0CC430036A180 /* GCUserProfile.m */,
+				3383405930C0CC420036A180 /* GCPost.h */,
+				3383405A30C0CC420036A180 /* GCPost.m */,
+				3383405630C0CC420036A180 /* GCCourse.h */,
+				3383405730C0CC420036A180 /* GCCourse.m */,
+				3383405330C0CC420036A180 /* GCMaterial.h */,
+				3383405430C0CC420036A180 /* GCMaterial.m */,
 			);
 			name = Computed;
 			sourceTree = "<group>";
@@ -325,6 +333,7 @@
 		33A8B7AC2F90703C0070D933 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				33A92CE130B5FE60008299BC /* Misc */,
 				332A06C02F90450800AE2FD6 /* GCMainWindow.h */,
 				332A06C12F90450800AE2FD6 /* GCMainWindow.m */,
 				33AFE3C62F7B7317006BA041 /* MainMenu.xib */,
@@ -362,9 +371,9 @@
 		33A8B7B62F9108530070D933 /* DataManager */ = {
 			isa = PBXGroup;
 			children = (
+				3383406830C1A0100036A180 /* GCInnerSchemas.h */,
 				33686F3D2F9BED3A00E7112D /* GCDataManager.h */,
 				33686F3E2F9BED3A00E7112D /* GCDataManager.m */,
-				331A2DFF309CF54B0091FAEE /* GCInnerSchemas.h */,
 			);
 			name = DataManager;
 			sourceTree = "<group>";
@@ -377,6 +386,15 @@
 				33A8B7C12F9109FA0070D933 /* Models.h */,
 			);
 			name = Models;
+			sourceTree = "<group>";
+		};
+		33A92CE130B5FE60008299BC /* Misc */ = {
+			isa = PBXGroup;
+			children = (
+				33A92CE230B5FE79008299BC /* GCGradientView.h */,
+				33A92CE330B5FE79008299BC /* GCGradientView.m */,
+			);
+			name = Misc;
 			sourceTree = "<group>";
 		};
 		33AFE3A52F7B7317006BA041 = {
@@ -636,32 +654,34 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3383406430C0CC430036A180 /* GCAttachment.m in Sources */,
 				331B4EF330AE9EFF00C2200E /* GCCourse+Computed.m in Sources */,
 				332A06C22F90450800AE2FD6 /* GCMainWindow.m in Sources */,
+				3383405530C0CC420036A180 /* GCMaterial.m in Sources */,
 				33D6945230B29BFE00976B67 /* NSString+Format.m in Sources */,
 				33686F3F2F9BED3A00E7112D /* GCDataManager.m in Sources */,
+				3383406130C0CC430036A180 /* GCAnnouncement.m in Sources */,
 				33455C922F97A1A4001CA394 /* GCProfileViewController.m in Sources */,
 				331A2E05309D8E2B0091FAEE /* NSColor+hex.m in Sources */,
 				331A7E6130831ADB00868B87 /* GCCourseViewController.m in Sources */,
-				33D6946D30B2ADB500976B67 /* GCAnnouncement.m in Sources */,
+				3383405830C0CC420036A180 /* GCCourse.m in Sources */,
 				331B4EED30AE8D9A00C2200E /* GCCachedImageView.m in Sources */,
 				33A8B7B02F9072840070D933 /* GCDataFetcher.m in Sources */,
-				33D6947330B2ADB600976B67 /* GCMaterial.m in Sources */,
 				33EE0AF530B0D41D006C89FB /* GCLoginWebViewWindow.m in Sources */,
-				33D6947630B2ADB600976B67 /* GCCourse.m in Sources */,
 				332C14663084560D009CE9C9 /* GCAnnouncementInfoWindowController.m in Sources */,
-				33D6947030B2ADB600976B67 /* GCUserProfile.m in Sources */,
 				3378000D308016F5000B3DF5 /* GCSettingsManager.m in Sources */,
 				33AFE3C52F7B7317006BA041 /* GCAppDelegate.m in Sources */,
 				332C146B30847A25009CE9C9 /* GCImageCache.m in Sources */,
-				33D6946730B2ADB400976B67 /* GCAttachment.m in Sources */,
-				33D6946A30B2ADB500976B67 /* GCPost.m in Sources */,
 				33AFE3CB2F7B7317006BA041 /* Classroom.xcdatamodeld in Sources */,
 				338A9D6E30AAA9A700D7412B /* GCPost+Computed.m in Sources */,
+				3383405E30C0CC430036A180 /* GCUserProfile.m in Sources */,
 				33A8B7AA2F9063630070D933 /* GCHomeViewController.m in Sources */,
+				33A92CE430B5FE79008299BC /* GCGradientView.m in Sources */,
+				3383406730C19FE30036A180 /* GCComment.m in Sources */,
 				33AFE3BE2F7B7317006BA041 /* main.m in Sources */,
 				337F0B362F92EF6A00AA3ABF /* GCLoginManager.m in Sources */,
 				33D6944F30B13D9600976B67 /* NSURLComponents+QueryParams.m in Sources */,
+				3383405B30C0CC420036A180 /* GCPost.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

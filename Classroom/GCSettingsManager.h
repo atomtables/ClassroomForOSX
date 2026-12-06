@@ -12,5 +12,6 @@
 
 + (instancetype)sharedSettings;
 
+@property (nonatomic) BOOL isAuthenticated;
 
 @end
